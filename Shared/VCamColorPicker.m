@@ -333,7 +333,6 @@ static BOOL VCamReadPatch(CGImageRef image, CGPoint point, VCamPixelTotals *out)
     _window.rootViewController = [[UIViewController alloc] init];
     _window.rootViewController.view.backgroundColor = UIColor.clearColor;
 
-    CGRect screen = _window.bounds;
     _ring = [[VCamPickerRingView alloc] initWithFrame:CGRectMake(0, 0, 42, 42)];
     [_window.rootViewController.view addSubview:_ring];
     [_ring restorePositionInParent:_window.rootViewController.view];
