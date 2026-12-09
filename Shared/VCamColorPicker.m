@@ -133,13 +133,13 @@ static BOOL VCamReadPatch(CGImageRef image, CGPoint point, VCamPixelTotals *out)
         _outer = [CAShapeLayer layer];
         _outer.fillColor = UIColor.clearColor.CGColor;
         _outer.strokeColor = UIColor.whiteColor.CGColor;
-        _outer.lineWidth = 2.0;
+        _outer.lineWidth = 3.0;
         [self.layer addSublayer:_outer];
 
         _inner = [CAShapeLayer layer];
         _inner.fillColor = UIColor.clearColor.CGColor;
         _inner.strokeColor = UIColor.blackColor.CGColor;
-        _inner.lineWidth = 2.0;
+        _inner.lineWidth = 3.0;
         [self.layer addSublayer:_inner];
 
         UIPanGestureRecognizer *pan =
@@ -160,10 +160,20 @@ static BOOL VCamReadPatch(CGImageRef image, CGPoint point, VCamPixelTotals *out)
 
 - (void)layoutSubviews {
     [super layoutSubviews];
-    UIBezierPath *path = [UIBezierPath bezierPathWithOvalInRect:self.bounds];
+    UIBezierPath *path = [UIBezierPath bezierPathWithOvalInRect:
+                             CGRectInset(self.bounds, 1.5, 1.5)];
     _outer.path = path.CGPath;
     _inner.path = [UIBezierPath bezierPathWithOvalInRect:
-                       CGRectInset(self.bounds, 4, 4)].CGPath;
+                       CGRectInset(self.bounds, 7, 7)].CGPath;
+}
+
+// A 60pt ring is still a small target once it is over a moving preview, so the
+// touch area is padded out well beyond the drawn circle. The padding is
+// invisible: the view has no background and the window passes every touch
+// outside this rect straight through.
+- (BOOL)pointInside:(CGPoint)point withEvent:(UIEvent *)event {
+    (void)event;
+    return CGRectContainsPoint(CGRectInset(self.bounds, -18, -18), point);
 }
 
 - (void)setOn:(BOOL)on {
@@ -333,7 +343,7 @@ static BOOL VCamReadPatch(CGImageRef image, CGPoint point, VCamPixelTotals *out)
     _window.rootViewController = [[UIViewController alloc] init];
     _window.rootViewController.view.backgroundColor = UIColor.clearColor;
 
-    _ring = [[VCamPickerRingView alloc] initWithFrame:CGRectMake(0, 0, 42, 42)];
+    _ring = [[VCamPickerRingView alloc] initWithFrame:CGRectMake(0, 0, 60, 60)];
     [_window.rootViewController.view addSubview:_ring];
     [_ring restorePositionInParent:_window.rootViewController.view];
     _window.interactiveView = _ring;

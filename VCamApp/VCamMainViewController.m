@@ -473,6 +473,27 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
             return [NSString stringWithFormat:@"#%02X%02X%02X",
                                               st.tintR, st.tintG, st.tintB];
         }],
+        [VCamRow buttonRow:@"测试：整帧偏红"
+               destructive:NO
+                    action:^{
+            // End-to-end check: bypasses the picker entirely and forces a strong
+            // red cast. If the preview does not turn red, the tint never reached
+            // the injected frame -- that is a render-path problem, not a picker
+            // problem, and the two are otherwise very hard to tell apart.
+            VCamConfig *c = [VCamConfig shared];
+            c.tintEnabled = YES;
+            c.tintMode    = VCamTintModeTest;
+            c.tintAmount  = 1.0f;
+            [weakSelf rebuildSections];
+        }],
+        [VCamRow buttonRow:@"退出测试：回到跟随"
+               destructive:NO
+                    action:^{
+            VCamConfig *c = [VCamConfig shared];
+            c.tintMode   = VCamTintModeFollow;
+            c.tintAmount = 0.6f;
+            [weakSelf rebuildSections];
+        }],
     ]]];
 
     // ---- Audio --------------------------------------------------------

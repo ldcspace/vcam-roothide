@@ -935,6 +935,15 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
             bb = (b - 0.5f) * k;
             break;
         }
+        case VCamTintModeTest: {
+            // Deliberately obvious: a full-strength red cast, independent of
+            // whatever the picker sampled. This is the end-to-end check -- if
+            // the preview does not turn red, the tint never reached the frame.
+            const float a = fmaxf(amount, 0.5f);
+            gr = 1.0f + 1.2f * a;
+            gg = gb = 1.0f - 0.7f * a;
+            break;
+        }
         case VCamTintModeTricolor: {
             float tr = 0, tg = 0, tb = 0;
             if (r >= g && r >= b)      tr = 1.0f;

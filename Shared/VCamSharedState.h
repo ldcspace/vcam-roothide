@@ -178,6 +178,7 @@ typedef enum : uint8_t {
     VCamTintModeFollow   = 0,  // shift the whole frame toward the colour
     VCamTintModeTricolor = 1,  // snap the colour to red / green / blue first
     VCamTintModeBias     = 2,  // small per-channel lift, like a fill light
+    VCamTintModeTest     = 3,  // ignore the sample, force a strong red cast
 } VCamTintMode;
 
 // -- Daemon diagnostics (second cache line) -------------------------------

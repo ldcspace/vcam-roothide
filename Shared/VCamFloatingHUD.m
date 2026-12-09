@@ -3,6 +3,7 @@
 #import "VCamConfig.h"
 #import "VCamTypes.h"
 #import <objc/runtime.h>
+#include <math.h>
 
 // =========================================================================
 //  Window -- passes touches through everywhere except the control cluster
@@ -51,6 +52,12 @@
     UIButton *_mirrorBtn;
     UIButton *_cameraBtn;
     UIButton *_pickerBtn;
+    UIButton *_zoomInBtn;
+    UIButton *_zoomOutBtn;
+    UIButton *_panUpBtn;
+    UIButton *_panDownBtn;
+    UIButton *_panLeftBtn;
+    UIButton *_panRightBtn;
     UIButton *_muteBtn;
     UIView   *_indicator;
     UILabel  *_statusLabel;
@@ -72,26 +79,26 @@
     _indicator.backgroundColor     = [UIColor systemGrayColor];
     [self.view addSubview:_indicator];
 
-    _statusLabel = [[UILabel alloc] initWithFrame:CGRectMake(23, 3, 58, 20)];
+    _statusLabel = [[UILabel alloc] initWithFrame:CGRectMake(23, 4, 90, 20)];
     _statusLabel.font      = [UIFont systemFontOfSize:10 weight:UIFontWeightSemibold];
     _statusLabel.textColor = [UIColor whiteColor];
     _statusLabel.text      = @"虚拟相机";
     [self.view addSubview:_statusLabel];
 
     _toggleBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-    _toggleBtn.frame              = CGRectMake(6, 25, 76, 28);
-    _toggleBtn.layer.cornerRadius = 7;
-    _toggleBtn.titleLabel.font    = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
+    _toggleBtn.frame              = CGRectMake(6, 28, 108, 32);
+    _toggleBtn.layer.cornerRadius = 8;
+    _toggleBtn.titleLabel.font    = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
     [_toggleBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     [_toggleBtn addTarget:self action:@selector(toggleTapped)
          forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_toggleBtn];
 
     _pauseBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-    _pauseBtn.frame              = CGRectMake(6, 57, 34, 24);
-    _pauseBtn.layer.cornerRadius = 6;
+    _pauseBtn.frame              = CGRectMake(6, 64, 52, 32);
+    _pauseBtn.layer.cornerRadius = 7;
     _pauseBtn.backgroundColor    = [[UIColor systemOrangeColor] colorWithAlphaComponent:0.85];
-    _pauseBtn.titleLabel.font    = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
+    _pauseBtn.titleLabel.font    = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
     [_pauseBtn setTitle:@"II" forState:UIControlStateNormal];
     [_pauseBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     [_pauseBtn addTarget:self action:@selector(pauseTapped)
@@ -99,10 +106,10 @@
     [self.view addSubview:_pauseBtn];
 
     _mirrorBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-    _mirrorBtn.frame              = CGRectMake(48, 57, 34, 24);
-    _mirrorBtn.layer.cornerRadius = 6;
+    _mirrorBtn.frame              = CGRectMake(62, 64, 52, 32);
+    _mirrorBtn.layer.cornerRadius = 7;
     _mirrorBtn.backgroundColor    = [[UIColor systemPurpleColor] colorWithAlphaComponent:0.85];
-    _mirrorBtn.titleLabel.font    = [UIFont systemFontOfSize:15 weight:UIFontWeightBold];
+    _mirrorBtn.titleLabel.font    = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
     [_mirrorBtn setTitle:@"⇄" forState:UIControlStateNormal];
     [_mirrorBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     [_mirrorBtn addTarget:self action:@selector(mirrorTapped)
@@ -113,10 +120,10 @@
     // which camera the vcam replaces and is the quickest lever if one camera's
     // path misbehaves in an app.
     _cameraBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-    _cameraBtn.frame              = CGRectMake(6, 85, 76, 24);
-    _cameraBtn.layer.cornerRadius = 6;
+    _cameraBtn.frame              = CGRectMake(6, 100, 108, 32);
+    _cameraBtn.layer.cornerRadius = 7;
     _cameraBtn.backgroundColor    = [[UIColor systemTealColor] colorWithAlphaComponent:0.85];
-    _cameraBtn.titleLabel.font    = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
+    _cameraBtn.titleLabel.font    = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
     [_cameraBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     [_cameraBtn addTarget:self action:@selector(cameraTapped)
          forControlEvents:UIControlEventTouchUpInside];
@@ -125,19 +132,35 @@
     // Colour picker toggle. Off by default; the ring only exists while this is
     // on, and the daemon skips tinting entirely when it is off.
     _pickerBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-    _pickerBtn.frame              = CGRectMake(6, 113, 76, 24);
-    _pickerBtn.layer.cornerRadius = 6;
-    _pickerBtn.titleLabel.font    = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
+    _pickerBtn.frame              = CGRectMake(6, 136, 108, 32);
+    _pickerBtn.layer.cornerRadius = 7;
+    _pickerBtn.titleLabel.font    = [UIFont systemFontOfSize:13 weight:UIFontWeightBold];
     [_pickerBtn setTitle:@"取色" forState:UIControlStateNormal];
     [_pickerBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     [_pickerBtn addTarget:self action:@selector(pickerTapped)
          forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_pickerBtn];
 
+    // Framing: zoom and pan, big enough to hit without looking. Every button
+    // here is at least 52x32 and steps by a visible amount (0.1 zoom, 0.05 pan)
+    // so a press has an immediate, obvious effect on the injected frame.
+    _zoomInBtn  = [self framingButton:@"放大"  frame:CGRectMake(6, 172, 52, 32)
+                               action:@selector(zoomInTapped)];
+    _zoomOutBtn = [self framingButton:@"缩小"  frame:CGRectMake(62, 172, 52, 32)
+                               action:@selector(zoomOutTapped)];
+    _panUpBtn   = [self framingButton:@"↑"     frame:CGRectMake(6, 208, 52, 32)
+                               action:@selector(panUpTapped)];
+    _panDownBtn = [self framingButton:@"↓"     frame:CGRectMake(62, 208, 52, 32)
+                               action:@selector(panDownTapped)];
+    _panLeftBtn = [self framingButton:@"←"     frame:CGRectMake(6, 244, 52, 32)
+                               action:@selector(panLeftTapped)];
+    _panRightBtn = [self framingButton:@"→"    frame:CGRectMake(62, 244, 52, 32)
+                                action:@selector(panRightTapped)];
+
     // Mute, full width below the others. Shown only in Microphone audio mode;
     // the window grows to make room (see -refresh). Starts hidden.
     _muteBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-    _muteBtn.frame              = CGRectMake(6, 141, 76, 24);
+    _muteBtn.frame              = CGRectMake(6, 280, 108, 32);
     _muteBtn.layer.cornerRadius = 6;
     _muteBtn.titleLabel.font    = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
     [_muteBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
@@ -214,7 +237,7 @@
 
     UIWindow *win = self.view.window;
     if (win) {
-        CGFloat wantH = micMode ? 171 : 143;
+        CGFloat wantH = micMode ? 318 : 282;
         if (fabs(win.frame.size.height - wantH) > 0.5) {
             CGRect f = win.frame;
             f.size.height = wantH;
@@ -254,6 +277,46 @@
     VCamConfig *cfg = [VCamConfig shared];
     [cfg reload];
     cfg.tintEnabled = !cfg.tintEnabled;   // commits and republishes
+    [self refresh];
+    [self haptic:UIImpactFeedbackStyleLight];
+}
+
+// -- framing ----------------------------------------------------------------
+- (UIButton *)framingButton:(NSString *)title
+                      frame:(CGRect)frame
+                     action:(SEL)action {
+    UIButton *b = [UIButton buttonWithType:UIButtonTypeCustom];
+    b.frame = frame;
+    b.layer.cornerRadius = 7;
+    b.backgroundColor = [[UIColor systemBlueColor] colorWithAlphaComponent:0.8];
+    b.titleLabel.font = [UIFont systemFontOfSize:17 weight:UIFontWeightBold];
+    [b setTitle:title forState:UIControlStateNormal];
+    [b setTitleColor:UIColor.whiteColor forState:UIControlStateNormal];
+    [b addTarget:self action:action forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:b];
+    return b;
+}
+
+- (void)zoomInTapped  { [self stepZoom:+0.1f]; }
+- (void)zoomOutTapped { [self stepZoom:-0.1f]; }
+- (void)panUpTapped   { [self stepPanX:0.0f dy:+0.05f]; }
+- (void)panDownTapped { [self stepPanX:0.0f dy:-0.05f]; }
+- (void)panLeftTapped { [self stepPanX:-0.05f dy:0.0f]; }
+- (void)panRightTapped{ [self stepPanX:+0.05f dy:0.0f]; }
+
+- (void)stepZoom:(float)delta {
+    VCamConfig *cfg = [VCamConfig shared];
+    [cfg reload];
+    cfg.zoom = fminf(fmaxf(cfg.zoom + delta, 1.0f), 4.0f);
+    [self refresh];
+    [self haptic:UIImpactFeedbackStyleLight];
+}
+
+- (void)stepPanX:(float)dx dy:(float)dy {
+    VCamConfig *cfg = [VCamConfig shared];
+    [cfg reload];
+    if (dx != 0.0f) cfg.panX = fminf(fmaxf(cfg.panX + dx, -1.0f), 1.0f);
+    if (dy != 0.0f) cfg.panY = fminf(fmaxf(cfg.panY + dy, -1.0f), 1.0f);
     [self refresh];
     [self haptic:UIImpactFeedbackStyleLight];
 }
@@ -359,9 +422,13 @@
         CGRect screen = UIScreen.mainScreen.bounds;
         NSUserDefaults *ud = NSUserDefaults.standardUserDefaults;
         CGFloat x = [ud objectForKey:@"VCamHUDX"] ? [ud doubleForKey:@"VCamHUDX"]
-                                                   : screen.size.width - 100;
+                                                   : screen.size.width - 132;
         CGFloat y = [ud objectForKey:@"VCamHUDY"] ? [ud doubleForKey:@"VCamHUDY"] : 64;
-        CGRect frame = CGRectMake(x, y, 88, 115);   // -refresh grows it for mic mode
+        // A saved position from the 88x115 pill can leave the taller one hanging
+        // off the bottom of the screen.
+        x = fminf(fmaxf(x, 0), fmaxf(0, screen.size.width  - 120));
+        y = fminf(fmaxf(y, 0), fmaxf(0, screen.size.height - 290));
+        CGRect frame = CGRectMake(x, y, 120, 282);  // -refresh grows it for mic mode
 
         UIWindowScene *s = [self resolveScene:scene];
         // Right after a respring SpringBoard's window scene may not be connected

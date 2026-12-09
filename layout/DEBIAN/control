@@ -1,6 +1,6 @@
 Package: com.yiffysec.wambamvcam
 Name: Wam Bam A Free Cam
-Version: 1.0.3
+Version: 1.0.4
 Architecture: iphoneos-arm64e
 Description: A virtual camera that actually works, and is actually free.
  Replaces the camera feed system-wide or per app with your own video or photo,
