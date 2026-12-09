@@ -74,7 +74,7 @@
     _statusLabel = [[UILabel alloc] initWithFrame:CGRectMake(23, 3, 58, 20)];
     _statusLabel.font      = [UIFont systemFontOfSize:10 weight:UIFontWeightSemibold];
     _statusLabel.textColor = [UIColor whiteColor];
-    _statusLabel.text      = @"VCam";
+    _statusLabel.text      = @"虚拟相机";
     [self.view addSubview:_statusLabel];
 
     _toggleBtn = [UIButton buttonWithType:UIButtonTypeCustom];
@@ -153,18 +153,18 @@
     if (st.enabled && !st.paused) {
         _indicator.backgroundColor   = [UIColor systemGreenColor];
         _toggleBtn.backgroundColor   = [UIColor systemGreenColor];
-        [_toggleBtn setTitle:@"ON" forState:UIControlStateNormal];
-        _statusLabel.text            = @"Active";
+        [_toggleBtn setTitle:@"开" forState:UIControlStateNormal];
+        _statusLabel.text            = @"生效中";
     } else if (st.enabled && st.paused) {
         _indicator.backgroundColor   = [UIColor systemOrangeColor];
         _toggleBtn.backgroundColor   = [UIColor systemOrangeColor];
-        [_toggleBtn setTitle:@"PAUSED" forState:UIControlStateNormal];
-        _statusLabel.text            = @"Real cam";
+        [_toggleBtn setTitle:@"暂停中" forState:UIControlStateNormal];
+        _statusLabel.text            = @"真实相机";
     } else {
         _indicator.backgroundColor   = [UIColor systemGrayColor];
         _toggleBtn.backgroundColor   = [UIColor systemBlueColor];
-        [_toggleBtn setTitle:@"OFF" forState:UIControlStateNormal];
-        _statusLabel.text            = @"VCam";
+        [_toggleBtn setTitle:@"关" forState:UIControlStateNormal];
+        _statusLabel.text            = @"虚拟相机";
     }
 
     _pauseBtn.alpha  = st.enabled ? 1.0 : 0.35;
@@ -173,10 +173,10 @@
     _mirrorBtn.layer.borderColor = [UIColor whiteColor].CGColor;
 
     switch ((VCamCameraScope)st.cameraScope) {
-        case VCamCameraBack:  [_cameraBtn setTitle:@"CAM: BACK"  forState:UIControlStateNormal]; break;
-        case VCamCameraFront: [_cameraBtn setTitle:@"CAM: FRONT" forState:UIControlStateNormal]; break;
+        case VCamCameraBack:  [_cameraBtn setTitle:@"相机：后置"  forState:UIControlStateNormal]; break;
+        case VCamCameraFront: [_cameraBtn setTitle:@"相机：前置" forState:UIControlStateNormal]; break;
         case VCamCameraBoth:
-        default:              [_cameraBtn setTitle:@"CAM: BOTH"  forState:UIControlStateNormal]; break;
+        default:              [_cameraBtn setTitle:@"相机：前后"  forState:UIControlStateNormal]; break;
     }
     _cameraBtn.alpha = st.enabled ? 1.0 : 0.35;
 
@@ -184,7 +184,7 @@
     _muteBtn.hidden = !micMode;
     if (micMode) {
         BOOL muted = (st.audioMuted != 0);
-        [_muteBtn setTitle:(muted ? @"MIC MUTED" : @"MIC LIVE")
+        [_muteBtn setTitle:(muted ? @"麦克风已静音" : @"麦克风开")
                   forState:UIControlStateNormal];
         _muteBtn.backgroundColor = muted
             ? [UIColor systemRedColor]

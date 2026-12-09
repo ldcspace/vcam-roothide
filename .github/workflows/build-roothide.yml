@@ -103,7 +103,7 @@ jobs:
       - name: Upload
         uses: actions/upload-artifact@v4
         with:
-          name: wambamvcam-roothide-1.0.1-${{ matrix.runner }}
+          name: wambamvcam-roothide-zh-${{ matrix.runner }}
           path: dist/*
           if-no-files-found: error
 

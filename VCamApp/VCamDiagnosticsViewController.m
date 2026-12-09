@@ -50,15 +50,15 @@
 typedef struct { uint32_t bit; const char *name; const char *covers; } VCamHookInfo;
 
 static const VCamHookInfo kHooks[] = {
-    { kVCamHookEmit,         "BWNodeOutput",                     "every frame; also the fallback route" },
-    { kVCamHookImageQueue,   "BWImageQueueSinkNode",             "in-process delivery" },
-    { kVCamHookRemoteQueue,  "BWRemoteQueueSinkNode",            "third-party apps" },
-    { kVCamHookPhotoEncoder, "BWPhotoEncoderNode",               "photo capture" },
-    { kVCamHookStillImage,   "BWStillImageSampleBufferSinkNode", "still delivery" },
-    { kVCamHookStillScaler,  "BWStillImageScalerNode",           "photo scaling" },
-    { kVCamHookVideoComp,    "BWVideoCompressorNode",            "movie recording" },
-    { kVCamHookAudioConv,    "BWAudioConverterNode",             "microphone audio" },
-    { kVCamHookDiscovered,   "discovered sinks",                 "runtime class discovery" },
+    { kVCamHookEmit,         "BWNodeOutput",                     "每一帧；也是兜底路线" },
+    { kVCamHookImageQueue,   "BWImageQueueSinkNode",             "进程内投递" },
+    { kVCamHookRemoteQueue,  "BWRemoteQueueSinkNode",            "第三方 App" },
+    { kVCamHookPhotoEncoder, "BWPhotoEncoderNode",               "拍照" },
+    { kVCamHookStillImage,   "BWStillImageSampleBufferSinkNode", "静态图投递" },
+    { kVCamHookStillScaler,  "BWStillImageScalerNode",           "拍照缩放" },
+    { kVCamHookVideoComp,    "BWVideoCompressorNode",            "录像" },
+    { kVCamHookAudioConv,    "BWAudioConverterNode",             "麦克风音频" },
+    { kVCamHookDiscovered,   "发现的 sink",                 "运行时类发现" },
 };
 
 @interface VCamDiagnosticsViewController ()
@@ -74,9 +74,9 @@ static const VCamHookInfo kHooks[] = {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Diagnostics";
+    self.title = @"诊断";
     self.navigationItem.rightBarButtonItem =
-        [[UIBarButtonItem alloc] initWithTitle:@"Copy"
+        [[UIBarButtonItem alloc] initWithTitle:@"复制"
                                          style:UIBarButtonItemStylePlain
                                         target:self
                                         action:@selector(copyReport)];
@@ -145,65 +145,65 @@ static const VCamHookInfo kHooks[] = {
     UIColor  *loadColor;
     NSString *daemonFooter;
     if (daemonAlive) {
-        loadState = @"Yes"; loadColor = UIColor.systemGreenColor;
+        loadState = @"是"; loadColor = UIColor.systemGreenColor;
         daemonFooter = nil;
     } else if (crumb) {
         // The dylib definitely loaded -- it wrote this. It just did not finish.
-        loadState = [NSString stringWithFormat:@"Loaded, stalled at “%@”",
+        loadState = [NSString stringWithFormat:@"已加载，卡在「%@」",
                      crumbStep ?: @"?"];
         loadColor = UIColor.systemOrangeColor;
         if ([crumbStep isEqualToString:@"shm-failed"]) {
-            daemonFooter = @"The dylib injected into the camera daemon but could "
-                            "not open its shared memory — a sandbox or permissions "
-                            "problem on the shared file, not an injection failure. "
-                            "This is the case the jailbreak-root path change is "
-                            "meant to fix; if you still see it, the daemon cannot "
-                            "reach the file at all.";
+            daemonFooter = @"dylib 已注入相机守护进程，但打不开共享内存——这是共享文件的沙盒/权限问题，不是注入失败。这正是切换到越狱根路径要解决的情况；如果仍看到它，说明守护进程完全够不到那个文件。"
+                            ""
+                            ""
+                            ""
+                            ""
+                            "";
         } else if ([crumbStep isEqualToString:@"killswitch"]) {
-            daemonFooter = @"The dylib loaded but the boot-loop kill switch is "
-                            "engaged. Clear it under Safety on the main screen.";
+            daemonFooter = @"dylib 已加载，但开机熔断开关处于触发状态。在主界面「安全」里清除它。"
+                            "";
         } else {
-            daemonFooter = @"The dylib injected and started but did not reach the "
-                            "running state. The step above is how far it got.";
+            daemonFooter = @"dylib 已注入并启动，但没走到运行状态。上面那一步显示它走到哪里。"
+                            "";
         }
     } else {
-        loadState = @"No"; loadColor = UIColor.systemRedColor;
-        daemonFooter = @"No sign the dylib ever loaded into cameracaptured — no "
-                        "live report and no startup breadcrumb. The camera daemon "
-                        "respawns when a camera app opens; if this stays “No” "
-                        "after opening Camera, injection into the daemon is not "
-                        "happening. A userspace reboot after install is the usual fix.";
+        loadState = @"否"; loadColor = UIColor.systemRedColor;
+        daemonFooter = @"没有任何迹象表明 dylib 进过 cameracaptured——既没有实时上报，也没有启动面包屑。相机 App 打开时守护进程会重启；如果打开相机后这里仍是「否」，说明注入根本没发生。装完做一次用户态重启通常能解决。"
+                        ""
+                        ""
+                        ""
+                        "";
     }
 
     NSMutableArray<VCamDiagRow *> *daemonRows = [NSMutableArray arrayWithObject:
-        [VCamDiagRow label:@"Dylib loaded"
+        [VCamDiagRow label:@"dylib 已加载"
                      value:loadState
                       note:(crumb && !daemonAlive && crumbProc)
-                             ? [NSString stringWithFormat:@"in %@, %.0fs ago",
+                             ? [NSString stringWithFormat:@"在 %@，%.0f 秒前",
                                  crumbProc, crumbAge]
                              : nil
                      color:loadColor]];
 
     [daemonRows addObjectsFromArray:@[
-        [VCamDiagRow label:@"Reporting live"
-                     value:daemonAlive ? @"Yes" : @"No"
+        [VCamDiagRow label:@"实时上报"
+                     value:daemonAlive ? @"是" : @"否"
                       note:nil
                      color:daemonAlive ? UIColor.systemGreenColor : nil],
-        [VCamDiagRow label:@"Process" value:pid ? [NSString stringWithFormat:@"%u", pid]
+        [VCamDiagRow label:@"进程号" value:pid ? [NSString stringWithFormat:@"%u", pid]
                                                 : @"—"],
         [VCamDiagRow label:@"iOS"
                      value:iosVer ? [NSString stringWithFormat:@"%u.%u",
                                       iosVer >> 16, iosVer & 0xFFFF]
                                   : @"—"],
-        [VCamDiagRow label:@"Delivery tier"
+        [VCamDiagRow label:@"投递档位"
                      value:[NSString stringWithFormat:@"%u — %s",
                              tier, vcam_diag_tier_name(tier)]
                       note:tier == VCamTierSinkHooks
                              ? nil
-                             : @"Escalated from the preferred route"
+                             : @"已从首选路径降级"
                      color:tier == VCamTierSinkHooks ? nil
                                                      : UIColor.systemOrangeColor],
-        [VCamDiagRow label:@"Last error"
+        [VCamDiagRow label:@"最近错误"
                      value:[NSString stringWithFormat:@"%s",
                              vcam_diag_error_name(lastErr)]
                       note:nil
@@ -211,7 +211,7 @@ static const VCamHookInfo kHooks[] = {
                                                         : UIColor.systemRedColor],
     ]];
 
-    [out addObject:[VCamDiagSection header:@"Camera Daemon"
+    [out addObject:[VCamDiagSection header:@"相机守护进程"
                                     footer:daemonFooter
                                       rows:daemonRows]];
 
@@ -224,39 +224,39 @@ static const VCamHookInfo kHooks[] = {
     BOOL substituting  = delivered > 0;
     NSString *framesFooter;
     if (!st.enabled) {
-        framesFooter = @"VCam is off, so no substitution is expected.";
+        framesFooter = @"VCam 已关闭，不应有替换发生。";
     } else if (st.paused) {
-        framesFooter = @"VCam is paused, so the real camera is passing through.";
+        framesFooter = @"VCam 已暂停，真实相机画面正在透传。";
     } else if (seen == 0) {
-        framesFooter = @"No camera frames have been seen at all. Open a camera "
-                        "app while this screen is visible and the counters "
-                        "should start moving.";
+        framesFooter = @"完全没有看到相机帧。让本页保持可见，然后打开一个相机 App，计数应该开始增长。"
+                        ""
+                        "";
     } else if (!substituting && declinedCount > 0) {
-        framesFooter = @"This app asked the camera for a pixel format we do not "
-                        "synthesise (often 10-bit HDR or a depth format), so its "
-                        "frames are passed through untouched rather than faked — "
-                        "which is why it shows the real camera here instead of "
-                        "crashing. Declined counts those frames.";
+        framesFooter = @"这个 App 向相机请求了我们不做的一种像素格式（常见于 10-bit HDR 或深度格式），这些帧被原样透传而不是伪造，所以它显示真实相机而不是崩溃。Declined 计的就是这些帧。"
+                        ""
+                        ""
+                        ""
+                        "";
     } else if (!substituting) {
-        framesFooter = @"Frames are flowing but none are ours and none were "
-                        "declined — a genuine interception miss. Check which "
-                        "hooks installed below.";
+        framesFooter = @"帧在流，但没有一帧是我们的、也没有一帧被拒——这是真正的拦截失败。看下面的 hook 表。"
+                        ""
+                        "";
     } else {
-        framesFooter = @"Replaced counts substitutions at a sink. Driven counts "
-                        "frames pushed by our own timer when the graph stalled. "
-                        "Declined counts frames passed through on purpose.";
+        framesFooter = @"Replaced 是 sink 处发生的替换数；Driven 是图停摆时由我们自己的定时器推出去的帧；Declined 是故意透传的帧数。"
+                        ""
+                        "";
     }
 
-    [out addObject:[VCamDiagSection header:@"Frames" footer:framesFooter rows:@[
-        [VCamDiagRow label:@"Seen"     value:[self formatCount:seen]],
-        [VCamDiagRow label:@"Replaced"
+    [out addObject:[VCamDiagSection header:@"帧" footer:framesFooter rows:@[
+        [VCamDiagRow label:@"收到"     value:[self formatCount:seen]],
+        [VCamDiagRow label:@"已替换"
                      value:[self formatCount:replaced]
                       note:nil
                      color:substituting ? UIColor.systemGreenColor
                                         : (seen && st.enabled && !st.paused && !declinedCount
                                             ? UIColor.systemRedColor : nil)],
-        [VCamDiagRow label:@"Driven"   value:[self formatCount:driven]],
-        [VCamDiagRow label:@"Declined"
+        [VCamDiagRow label:@"主动推送"   value:[self formatCount:driven]],
+        [VCamDiagRow label:@"已透传"
                      value:[self formatCount:declinedCount]
                       note:nil
                      color:declinedCount ? UIColor.systemOrangeColor : nil],
@@ -274,9 +274,9 @@ static const VCamHookInfo kHooks[] = {
 
         NSString *state;
         UIColor  *color;
-        if (isInstalled)        { state = @"Installed"; color = UIColor.systemGreenColor; }
-        else if (wasAttempted)  { state = @"Failed";    color = UIColor.systemOrangeColor; }
-        else                    { state = @"Absent";    color = UIColor.secondaryLabelColor; }
+        if (isInstalled)        { state = @"已安装"; color = UIColor.systemGreenColor; }
+        else if (wasAttempted)  { state = @"失败";    color = UIColor.systemOrangeColor; }
+        else                    { state = @"此类不存在";    color = UIColor.secondaryLabelColor; }
 
         [hookRows addObject:[VCamDiagRow label:@(kHooks[i].name)
                                          value:state
@@ -287,16 +287,14 @@ static const VCamHookInfo kHooks[] = {
     // "4 of 6" is more useful than "4": the denominator is how many of these
     // classes exist on this iOS release at all.
     [out addObject:[VCamDiagSection
-        header:[NSString stringWithFormat:@"Hooks — %d of %d installed",
+        header:[NSString stringWithFormat:@"Hook — 已装 %d / %d",
                  installedCount, attemptedCount]
-        footer:@"\"Absent\" means the class does not exist on this iOS release, "
-                "which is expected for some of these. \"Failed\" means it exists "
-                "but its signature did not match what we know how to call — "
-                "that one is worth reporting."
+        footer:@"「此类不存在」表示该类在这版 iOS 上根本没有，其中几项本就如此；"
+                "「失败」表示类在，但方法签名和已知的对不上——这一项值得上报。"
           rows:hookRows]];
 
     // ---- Rendering ---------------------------------------------------
-    NSString *declinedStr = @"None";
+    NSString *declinedStr = @"无";
     if (declined) {
         char fourcc[5] = {
             (char)((declined >> 24) & 0xFF), (char)((declined >> 16) & 0xFF),
@@ -309,15 +307,15 @@ static const VCamHookInfo kHooks[] = {
     }
 
     [out addObject:[VCamDiagSection
-        header:@"Rendering"
-        footer:@"Each output shape a client asks for is rendered once per source "
-                "frame and cached, so cache hits should far outnumber renders. A "
-                "declined format is one we cannot produce — report it."
+        header:@"渲染"
+        footer:@"客户端要求的每种输出尺寸，每源帧只渲染一次并缓存，所以缓存命中数应远大于渲染次数。Declined format 是我们做不出来的格式，值得上报。"
+                ""
+                ""
           rows:@[
-        [VCamDiagRow label:@"Pooled shapes" value:[NSString stringWithFormat:@"%u", variants]],
-        [VCamDiagRow label:@"Renders"       value:[self formatCount:renders]],
-        [VCamDiagRow label:@"Cache hits"    value:[self formatCount:cacheHits]],
-        [VCamDiagRow label:@"Declined format"
+        [VCamDiagRow label:@"复用尺寸数" value:[NSString stringWithFormat:@"%u", variants]],
+        [VCamDiagRow label:@"渲染次数"       value:[self formatCount:renders]],
+        [VCamDiagRow label:@"缓存命中"    value:[self formatCount:cacheHits]],
+        [VCamDiagRow label:@"被拒格式"
                      value:declinedStr
                       note:nil
                      color:declined ? UIColor.systemOrangeColor : nil],
@@ -327,20 +325,20 @@ static const VCamHookInfo kHooks[] = {
     // Read back from shared memory rather than the plist, so this confirms what
     // the daemon is actually seeing rather than what the app believes.
     [out addObject:[VCamDiagSection
-        header:@"Daemon's View Of Settings"
-        footer:@"Read back out of shared memory, so this is what the daemon sees "
-                "rather than what this app thinks it set."
+        header:@"守护进程看到的设置"
+        footer:@"从共享内存读回，所以这就是守护进程实际看到的配置，而不是 App 自己的。"
+                ""
           rows:@[
-        [VCamDiagRow label:@"Enabled"   value:st.enabled ? @"Yes" : @"No"],
-        [VCamDiagRow label:@"Paused"    value:st.paused  ? @"Yes" : @"No"],
-        [VCamDiagRow label:@"Source"    value:st.sourceType == VCamSourceVideo ? @"Video"
-                                            : st.sourceType == VCamSourcePhoto ? @"Photo"
-                                            : @"None"],
-        [VCamDiagRow label:@"Per-app"   value:st.perAppEnabled ? @"Yes" : @"No"],
-        [VCamDiagRow label:@"Client allowed"
-                     value:st.perAppEnabled ? (st.clientAllowed ? @"Yes" : @"No")
-                                            : @"n/a (system-wide)"],
-        [VCamDiagRow label:@"HUD alive" value:st.hudAlive ? @"Yes" : @"No"],
+        [VCamDiagRow label:@"已启用"   value:st.enabled ? @"是" : @"否"],
+        [VCamDiagRow label:@"已暂停"    value:st.paused  ? @"是" : @"否"],
+        [VCamDiagRow label:@"素材类型"    value:st.sourceType == VCamSourceVideo ? @"视频"
+                                            : st.sourceType == VCamSourcePhoto ? @"照片"
+                                            : @"无"],
+        [VCamDiagRow label:@"按 App"   value:st.perAppEnabled ? @"是" : @"否"],
+        [VCamDiagRow label:@"客户端放行"
+                     value:st.perAppEnabled ? (st.clientAllowed ? @"是" : @"否")
+                                            : @"不适用（全局）"],
+        [VCamDiagRow label:@"HUD 存活" value:st.hudAlive ? @"是" : @"否"],
     ]]];
 
     // ---- Capture graph ----------------------------------------------
@@ -367,21 +365,21 @@ static const VCamHookInfo kHooks[] = {
             BOOL nodeRenders = [flags hasPrefix:@"[R]"];
             [graphRows addObject:
                 [VCamDiagRow label:name
-                             value:nodeRenders ? @"render" : @"—"
+                             value:nodeRenders ? @"渲染" : @"—"
                               note:nil
                              color:nodeRenders ? nil : UIColor.secondaryLabelColor]];
         }
         if (graphRows.count == 0) {
-            [graphRows addObject:[VCamDiagRow label:@"No recording-related nodes"
+            [graphRows addObject:[VCamDiagRow label:@"没有与录制相关的节点"
                                              value:@""]];
         }
         [out addObject:[VCamDiagSection
-            header:[NSString stringWithFormat:@"Capture Graph — %lu nodes",
+            header:[NSString stringWithFormat:@"采集节点图 — %lu 个节点",
                      (unsigned long)total]
-            footer:@"Recording-related nodes found on this device. A node marked "
-                    "“render” that we do not yet hook is the likely reason a "
-                    "recorded video still shows the real camera. Use Copy for the "
-                    "full node list."
+            footer:@"本机找到的与录制相关的节点。标了「渲染」但还没挂 hook 的节点，很可能就是录像里仍是真实相机的原因。点「复制」可以拿到完整节点列表。"
+                    ""
+                    ""
+                    ""
               rows:graphRows]];
     }
 
@@ -402,8 +400,8 @@ static const VCamHookInfo kHooks[] = {
 // -- Copy a report -------------------------------------------------------
 - (void)copyReport {
     NSMutableString *s = [NSMutableString string];
-    [s appendString:@"Wam Bam VCam diagnostics\n"];
-    [s appendFormat:@"app version %@\n\n",
+    [s appendString:@"Wam Bam 虚拟相机 诊断\n"];
+    [s appendFormat:@"App 版本 %@\n\n",
         NSBundle.mainBundle.infoDictionary[@"CFBundleShortVersionString"] ?: @"?"];
 
     for (VCamDiagSection *sec in self.sections) {
@@ -420,7 +418,7 @@ static const VCamHookInfo kHooks[] = {
                                                 encoding:NSUTF8StringEncoding
                                                    error:nil];
     if (graph.length) {
-        [s appendString:@"== Full capture graph ==\n"];
+        [s appendString:@"== 完整采集节点图 ==\n"];
         [s appendString:graph];
         [s appendString:@"\n"];
     }
@@ -428,12 +426,12 @@ static const VCamHookInfo kHooks[] = {
     UIPasteboard.generalPasteboard.string = s;
 
     UIAlertController *a = [UIAlertController
-        alertControllerWithTitle:@"Copied"
-                         message:@"Diagnostics copied to the clipboard. Paste it "
-                                  "into a bug report along with your device and "
-                                  "jailbreak."
+        alertControllerWithTitle:@"已复制"
+                         message:@"诊断已复制到剪贴板，配合机型和越狱信息一起发出来就行。"
+                                  ""
+                                  ""
                   preferredStyle:UIAlertControllerStyleAlert];
-    [a addAction:[UIAlertAction actionWithTitle:@"OK"
+    [a addAction:[UIAlertAction actionWithTitle:@"好"
                                           style:UIAlertActionStyleDefault
                                         handler:nil]];
     [self presentViewController:a animated:YES completion:nil];

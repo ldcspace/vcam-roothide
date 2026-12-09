@@ -1,6 +1,6 @@
 Package: com.yiffysec.wambamvcam
 Name: Wam Bam A Free Cam
-Version: 1.0.1
+Version: 1.0.2
 Architecture: iphoneos-arm64e
 Description: A virtual camera that actually works, and is actually free.
  Replaces the camera feed system-wide or per app with your own video or photo,
@@ -11,10 +11,12 @@ Description: A virtual camera that actually works, and is actually free.
  set, an optional SpringBoard HUD, a Settings pane, and a boot-loop kill switch
  so a bad frame never costs you a restore.
  .
- This build (1.0.1) is the roothide package: jailbreak-root paths resolve
- through jbroot at runtime, libSandy and PreferenceLoader are Recommends rather
- than hard Depends, and the companion app's tool invocations resolve through
- libroot so the daemon-restart button works on roothide.
+ This build (1.0.2) is the roothide package with a Simplified Chinese UI: the
+ companion app, the floating HUD, the Settings pane and the diagnostics screen
+ are all Chinese. Jailbreak-root paths resolve through jbroot at runtime,
+ libSandy and PreferenceLoader are Recommends rather than hard Depends, and the
+ companion app's tool invocations resolve through libroot so the daemon-restart
+ button works on roothide.
 Maintainer: yiffysec <https://github.com/yiffysec>
 Author: yiffysec <https://github.com/yiffysec>
 Section: Tweaks

@@ -67,47 +67,47 @@
         NSString *message;
         switch (a) {
             case VCamHUDAvailabilityAvailable:
-                message = @"The SpringBoard HUD is installed and responding.";
+                message = @"SpringBoard HUD 已安装且有响应。";
                 break;
             case VCamHUDAvailabilityUnavailable:
-                message = @"The HUD is not responding. Everything still works "
-                           "from the Wam Bam VCam app, which has the full set of "
-                           "controls. Open the app to drive the virtual camera "
-                           "from there.";
+                message = @"HUD 没有响应。所有功能仍可在「Wam Bam 虚拟相机」App 里使用，那里有完整的控制项，打开 App 就能操作虚拟相机。"
+                           ""
+                           ""
+                           "";
                 break;
             default:
-                message = @"Could not determine HUD status.";
+                message = @"无法确定 HUD 状态。";
                 break;
         }
-        [weakSelf alert:@"HUD Status" message:message];
+        [weakSelf alert:@"HUD 状态" message:message];
     }];
 }
 
 - (void)clearKillSwitch {
     if (!vcam_bootguard_is_killed()) {
-        [self alert:@"Kill Switch"
-            message:@"The kill switch is not currently engaged. Nothing to clear."];
+        [self alert:@"熔断开关"
+            message:@"熔断开关当前未触发，无需清除。"];
         return;
     }
 
     UIAlertController *a = [UIAlertController
-        alertControllerWithTitle:@"Clear Kill Switch"
-                         message:@"This re-enables injection into the camera "
-                                  "daemon on the next launch. Clear it only once "
-                                  "you have changed whatever caused the crashes."
+        alertControllerWithTitle:@"清除熔断开关"
+                         message:@"这会在下次启动时重新允许注入相机守护进程。只在已经处理掉崩溃原因之后才清除。"
+                                  ""
+                                  ""
                   preferredStyle:UIAlertControllerStyleAlert];
 
-    [a addAction:[UIAlertAction actionWithTitle:@"Cancel"
+    [a addAction:[UIAlertAction actionWithTitle:@"取消"
                                           style:UIAlertActionStyleCancel
                                         handler:nil]];
 
     __weak typeof(self) weakSelf = self;
-    [a addAction:[UIAlertAction actionWithTitle:@"Clear"
+    [a addAction:[UIAlertAction actionWithTitle:@"清除"
                                           style:UIAlertActionStyleDestructive
                                         handler:^(UIAlertAction *x) {
         vcam_bootguard_clear_killed();
-        [weakSelf alert:@"Done"
-                message:@"Kill switch cleared. Respring or reboot to apply."];
+        [weakSelf alert:@"完成"
+                message:@"熔断开关已清除。respring 或重启后生效。"];
     }]];
 
     [self presentViewController:a animated:YES completion:nil];
@@ -130,9 +130,9 @@
             return;
         }
     }
-    [self alert:@"Open the App"
-        message:@"Launch \"Wam Bam VCam\" from your home screen for media import, "
-                 "per-app selection and the full control set."];
+    [self alert:@"打开 App"
+        message:@"桌面上的「Wam Bam 虚拟相机」里可以做素材导入、"
+                 ""];
 }
 
 - (void)alert:(NSString *)title message:(NSString *)message {
@@ -140,7 +140,7 @@
         UIAlertController *a = [UIAlertController
             alertControllerWithTitle:title message:message
                       preferredStyle:UIAlertControllerStyleAlert];
-        [a addAction:[UIAlertAction actionWithTitle:@"OK"
+        [a addAction:[UIAlertAction actionWithTitle:@"好"
                                               style:UIAlertActionStyleDefault
                                             handler:nil]];
         [self presentViewController:a animated:YES completion:nil];

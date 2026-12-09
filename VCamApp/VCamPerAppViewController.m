@@ -54,7 +54,7 @@ static NSArray<VCamAppEntry *> *vcam_discover_via_workspace(void) {
             if ([proxy respondsToSelector:typeSel]) {
                 type = ((id (*)(id, SEL))objc_msgSend)(proxy, typeSel);
             }
-            if ([type isEqualToString:@"Hidden"]) continue;
+            if ([type isEqualToString:@"已隐藏"]) continue;
 
             NSString *name = nil;
             SEL nameSel = sel_registerName("localizedName");
@@ -155,10 +155,10 @@ static NSArray<VCamAppEntry *> *vcam_discover_apps(void) {
 
 - (void)viewDidLoad {
     [super viewDidLoad];
-    self.title = @"Enabled Apps";
+    self.title = @"生效的 App";
 
     self.searchBar = [[UISearchBar alloc] init];
-    self.searchBar.placeholder = @"Search apps";
+    self.searchBar.placeholder = @"搜索 App";
     self.searchBar.delegate = self;
     self.searchBar.searchBarStyle = UISearchBarStyleMinimal;
     [self.searchBar sizeToFit];
@@ -206,9 +206,9 @@ static NSArray<VCamAppEntry *> *vcam_discover_apps(void) {
 }
 
 - (NSString *)tableView:(UITableView *)tv titleForFooterInSection:(NSInteger)s {
-    if (!self.allApps) return @"Loading installed apps…";
+    if (!self.allApps) return @"正在加载已安装 App…";
     return [NSString stringWithFormat:
-            @"%lu apps found. Toggles here only take effect while Per-App Mode is on.",
+            @"找到 %lu 个 App。这里的开关只在「按 App 模式」打开时生效。",
             (unsigned long)self.allApps.count];
 }
 
