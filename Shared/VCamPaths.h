@@ -41,6 +41,13 @@ const char *_Nonnull vcam_config_path(void);
 const char *_Nonnull vcam_shm_path(void);
 const char *_Nonnull vcam_breadcrumb_path(void);
 
+/// Resolve a jailbreak-root-relative path -- "/usr/bin/killall",
+/// "/Applications" -- to the real location on this jailbreak, through libroot:
+/// roothide's randomized jbroot, rootless /var/jb, or unchanged on rootful.
+/// Returns the input unchanged if conversion is unavailable, never NULL for a
+/// non-NULL input.
+const char *_Nonnull vcam_resolved_path_c(const char *_Nonnull rootRelativePath);
+
 #ifdef __cplusplus
 }
 #endif
@@ -81,6 +88,13 @@ NSString *VCamGraphDumpPath(void);
 /// Media and audio bases. Append the real extension before use.
 NSString *VCamMediaBasePath(void);   // .../source
 NSString *VCamAudioBasePath(void);   // .../audio
+
+/// Resolve a jailbreak-root-relative path through libroot, the Objective-C
+/// flavour of vcam_resolved_path_c. Use this for anything the app shell-outs to
+/// or enumerates that lives under the bootstrap: on roothide /usr/bin/killall
+/// and /Applications exist only inside the randomized jbroot, so a literal path
+/// silently fails there.
+NSString *VCamResolvedPath(NSString *rootRelativePath);
 
 NS_ASSUME_NONNULL_END
 #endif /* __OBJC__ */

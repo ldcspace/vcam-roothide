@@ -821,12 +821,25 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
 
 /// Runs `killall -9 <name>`. Returns YES if the child was spawned and exited 0.
 - (BOOL)spawnKillall:(const char *)processName {
-    const char *killall = "/usr/bin/killall";
+    // The path is resolved through libroot, not guessed. roothide keeps its
+    // whole bootstrap at a randomized jbroot that changes on every jailbreak, so
+    // neither "/usr/bin/killall" nor "/var/jb/usr/bin/killall" exists there --
+    // which is why the Restart Daemon button did nothing on roothide builds.
+    NSString *tool = VCamResolvedPath(@"/usr/bin/killall");
+    const char *killall = tool.fileSystemRepresentation;
+
+    NSString *alt = nil;
     if (access(killall, X_OK) != 0) {
-        killall = "/var/jb/usr/bin/killall";          // rootless
-        if (access(killall, X_OK) != 0) {
-            killall = "/usr/bin/killall";             // roothide rewrites this
+        // Some bootstraps only ship it under /bin.
+        alt = VCamResolvedPath(@"/bin/killall");
+        if (access(alt.fileSystemRepresentation, X_OK) == 0) {
+            killall = alt.fileSystemRepresentation;
         }
+    }
+
+    if (access(killall, X_OK) != 0) {
+        VCamLogE("restart: no killall at %{public}s", killall);
+        return NO;
     }
 
     char *const argv[] = { (char *)"killall", (char *)"-9",

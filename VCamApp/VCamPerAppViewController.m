@@ -7,6 +7,7 @@
 
 #import "VCamPerAppViewController.h"
 #import "../Shared/VCamConfig.h"
+#import "../Shared/VCamPaths.h"
 #import "../Shared/VCamTypes.h"
 #import <objc/runtime.h>
 #import <objc/message.h>
@@ -127,7 +128,11 @@ static NSArray<VCamAppEntry *> *vcam_discover_apps(void) {
     NSMutableDictionary<NSString *, VCamAppEntry *> *found = [NSMutableDictionary dictionary];
     vcam_scan_directory(@"/var/containers/Bundle/Application", found);
     vcam_scan_directory(@"/private/var/containers/Bundle/Application", found);
-    vcam_scan_directory(@"/Applications", found);
+    // Root (/Applications) on rootful; the bootstrap's Applications directory on
+    // rootless and roothide -- resolved through libroot so roothide's randomized
+    // jbroot is handled. Without this the tweak's own app and every other
+    // jailbreak app are missing from the allow-list on roothide.
+    vcam_scan_directory(VCamResolvedPath(@"/Applications"), found);
 
     return [found.allValues sortedArrayUsingComparator:^NSComparisonResult(VCamAppEntry *a,
                                                                            VCamAppEntry *b) {

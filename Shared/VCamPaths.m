@@ -49,6 +49,18 @@ NSString *VCamAudioBasePath(void) {
     return [VCamLibraryDir() stringByAppendingPathComponent:@"audio"];
 }
 
+// -- Bootstrap-relative paths ---------------------------------------------
+// Everything the bootstrap installs (killall, uicache, the Applications
+// directory) is root-relative in the package but lives at a different real
+// location per scheme. On roothide that location is randomized per jailbreak
+// session, so the conversion has to happen at run time through jbroot(); a
+// hardcoded "/var/jb/..." fallback is dead code there.
+NSString *VCamResolvedPath(NSString *rootRelativePath) {
+    if (!rootRelativePath.length) return rootRelativePath;
+    NSString *resolved = ROOT_PATH_NS(rootRelativePath);
+    return resolved.length ? resolved : rootRelativePath;
+}
+
 // -- C accessors ----------------------------------------------------------
 // Never returns NULL (the accessors are _Nonnull): on the vanishingly unlikely
 // strdup failure, hand back the relative literal so callers still get a usable,
@@ -77,4 +89,12 @@ const char *vcam_breadcrumb_path(void) {
     static const char *c; static dispatch_once_t o;
     dispatch_once(&o, ^{ c = vcam_cache(VCamBreadcrumbPath()); });
     return c;
+}
+
+const char *vcam_resolved_path_c(const char *rootRelativePath) {
+    if (!rootRelativePath) return rootRelativePath;
+    // jbroot() caches its result for the process lifetime, so the pointer stays
+    // valid; fall back to the input if libroot declines the conversion.
+    const char *resolved = ROOT_PATH(rootRelativePath);
+    return resolved ? resolved : rootRelativePath;
 }

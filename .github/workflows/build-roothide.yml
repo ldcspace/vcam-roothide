@@ -1,0 +1,116 @@
+name: Build roothide
+
+# roothide only, on purpose.
+#
+# The upstream workflow builds three schemes and predicates the macOS jobs on a
+# Linux syntax check. Neither is needed here: roothide is the only target, and a
+# macOS job that never gets a runner is indistinguishable from a build failure,
+# so the matrix below races several runner labels and the first one acquired
+# does the work. Hosted Apple-silicon capacity is the problem; the -intel labels
+# are the workaround.
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    name: roothide / ${{ matrix.runner }}
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        runner:
+          - macos-26-intel
+          - macos-15
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Cache Theos and one SDK
+        id: theos-cache
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/theos
+          key: roothide-theos-sdk-v3-${{ runner.os }}
+
+      - name: Install roothide Theos
+        if: steps.theos-cache.outputs.cache-hit != 'true'
+        run: |
+          set -euo pipefail
+          git clone -q --recursive --depth 1 https://github.com/roothide/theos.git "$HOME/theos"
+          rm -rf "$HOME/theos/sdks"
+          mkdir -p "$HOME/theos/sdks"
+          cd "$HOME/theos/sdks"
+          # Sparse clone of the SDK repo: it carries every SDK and is over a
+          # gigabyte, while one is enough to build against.
+          git init -q .
+          git remote add origin https://github.com/theos/sdks.git
+          git fetch -q --depth 1 --filter=blob:none origin master
+          SDK="$(git ls-tree --name-only FETCH_HEAD | grep -o 'iPhoneOS[0-9.]*\.sdk' | sort -V | tail -1)"
+          test -n "$SDK"
+          echo "using $SDK"
+          git sparse-checkout init --cone
+          git sparse-checkout set "$SDK"
+          git checkout -q FETCH_HEAD
+          ls -d "$SDK"
+
+      - name: Install ldid
+        run: |
+          set -euo pipefail
+          command -v ldid >/dev/null 2>&1 && { ldid -v; exit 0; }
+          brew install ldid || brew install ldid-procursus || true
+          command -v ldid && ldid -v || echo "ldid unavailable; theos will fall back"
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          export THEOS="$HOME/theos"
+          ls "$THEOS/sdks"
+          echo "arch: $(uname -m)"
+          make package FINALPACKAGE=1 THEOS_PACKAGE_SCHEME=roothide 2>&1 | tee build.log
+          ls -lh packages/
+
+      - name: Verify package
+        run: |
+          set -euo pipefail
+          DEB="$(ls packages/*.deb | head -1)"
+          echo "verifying $DEB"
+          python3 tools/verify_deb.py "$DEB" \
+            --expect-package com.yiffysec.wambamvcam \
+            --expect-arch iphoneos-arm64e
+
+      - name: Stage artifact
+        run: |
+          set -euo pipefail
+          mkdir -p dist
+          DEB="$(ls packages/*.deb | head -1)"
+          NAME="$(basename "$DEB" .deb)-rh1-$(git rev-parse --short HEAD).deb"
+          cp "$DEB" "dist/$NAME"
+          {
+            echo "source: https://github.com/${GITHUB_REPOSITORY}"
+            echo "commit: $(git rev-parse HEAD)"
+            echo "runner: ${{ matrix.runner }} ($(uname -m))"
+            echo "built:  $(date -u +%Y-%m-%dT%H:%M:%SZ)"
+            echo
+            echo "$(uname -a)"
+          } > "dist/BUILD-INFO.txt"
+          ls -lh dist
+
+      - name: Upload
+        uses: actions/upload-artifact@v4
+        with:
+          name: wambamvcam-roothide-1.0.1-${{ matrix.runner }}
+          path: dist/*
+          if-no-files-found: error
+
+      - name: Upload build log on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-log-${{ matrix.runner }}
+          path: build.log
+          if-no-files-found: ignore
