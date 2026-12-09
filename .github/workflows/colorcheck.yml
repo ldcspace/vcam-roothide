@@ -15,7 +15,9 @@ on:
 
 jobs:
   test:
-    runs-on: macos-15
+    # -intel on purpose: hosted arm64 macOS runners sit queued for a long time
+    # in this account, and this job is a two-second ctest after a compile.
+    runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 
