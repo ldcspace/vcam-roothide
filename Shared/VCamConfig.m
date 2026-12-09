@@ -3,6 +3,8 @@
 #import "VCamTypes.h"
 #import "VCamPaths.h"
 
+#include <math.h>
+
 @implementation VCamConfig {
     NSMutableDictionary *_dict;
     dispatch_queue_t     _q;
