@@ -978,7 +978,8 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     return out ?: img;
 }
 
-- (CIImage *)normalizeOrigin:(CIImage *)img {    CGRect e = img.extent;
+- (CIImage *)normalizeOrigin:(CIImage *)img {
+    CGRect e = img.extent;
     if (e.origin.x == 0 && e.origin.y == 0) return img;
     return [img imageByApplyingTransform:
             CGAffineTransformMakeTranslation(-e.origin.x, -e.origin.y)];

@@ -127,7 +127,7 @@
     _pickerBtn = [UIButton buttonWithType:UIButtonTypeCustom];
     _pickerBtn.frame              = CGRectMake(6, 113, 76, 24);
     _pickerBtn.layer.cornerRadius = 6;
-    _pickerBtn.titleLabel.font    = [UIFont systemFontOfSize:12 weight:UIFontFontWeightBold];
+    _pickerBtn.titleLabel.font    = [UIFont systemFontOfSize:12 weight:UIFontWeightBold];
     [_pickerBtn setTitle:@"取色" forState:UIControlStateNormal];
     [_pickerBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
     [_pickerBtn addTarget:self action:@selector(pickerTapped)
