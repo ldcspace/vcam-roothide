@@ -1,0 +1,34 @@
+name: Color patch check
+
+# Compiles and runs the pure-C colour-sampling / tint routines on macOS.
+# These are the reference semantics the Core Image path implements; running the
+# assertions in CI is the only way to know they hold, since the build host is
+# Windows and has no clang with CoreGraphics.
+
+on:
+  push:
+    paths:
+      - 'Shared/VCamColorPatch.*'
+      - 'tools/colorcheck/**'
+      - '.github/workflows/colorcheck.yml'
+  workflow_dispatch:
+
+jobs:
+  test:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Build
+        run: |
+          set -euo pipefail
+          clang --version
+          clang -std=c11 -O2 -Wall -Wextra \
+            -IShared \
+            Shared/VCamColorPatch.m tools/colorcheck/colorpatch_test.c \
+            -framework CoreGraphics -framework Foundation \
+            -o colorcheck
+          ls -l colorcheck
+
+      - name: Run
+        run: ./colorcheck
