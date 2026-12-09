@@ -11,6 +11,7 @@
 #import <CoreImage/CoreImage.h>
 #import <objc/runtime.h>
 #include <mach/mach_time.h>
+#include <math.h>
 
 // Implemented in VCamHooks.x
 extern void     vcam_push_to_remote_sink(id node, CMSampleBufferRef sb, id input);
@@ -890,6 +891,10 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     img = [self fit:img into:target mode:fitMode];
     if (!img) return NO;
 
+    // 5 -- Colour picker. Reads the hot path directly: the sampled colour
+    //      changes at up to 15 Hz and must not wait for a config reload.
+    img = [self applyPickerTint:img];
+
     @try {
         [ctx render:img toCVPixelBuffer:dest];
     } @catch (NSException *ex) {
@@ -899,8 +904,81 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     return YES;
 }
 
-- (CIImage *)normalizeOrigin:(CIImage *)img {
-    CGRect e = img.extent;
+// -- Colour picker ----------------------------------------------------------
+// One CIColorMatrix pass over the already-fitted frame. The maths is fixed
+// per mode:
+//
+//   follow   gain_c = 1 + (c - mean) / mean * amount * 0.8   (needs a hue)
+//   tricolor snap to the nearest primary, +0.9 on it, -0.55 on the rest
+//   bias     bias_c = (c - 0.5) * amount * 0.5              (fill light)
+//
+// A near-black sample carries no hue, so follow mode declines rather than
+// pushing noise. Gains are clamped: a tint must never black out a channel.
+- (CIImage *)applyPickerTint:(CIImage *)img {
+    VCamSharedState st;
+    vcam_shm_read(&st);
+    if (!st.tintEnabled || st.tintAmount == 0) return img;
+
+    const float amount = (float)st.tintAmount / 255.0f;
+    const float r = (float)st.tintR / 255.0f;
+    const float g = (float)st.tintG / 255.0f;
+    const float b = (float)st.tintB / 255.0f;
+
+    float gr = 1.0f, gg = 1.0f, gb = 1.0f;
+    float br = 0.0f, bg = 0.0f, bb = 0.0f;
+
+    switch ((VCamTintMode)st.tintMode) {
+        case VCamTintModeBias: {
+            const float k = amount * 0.5f;
+            br = (r - 0.5f) * k;
+            bg = (g - 0.5f) * k;
+            bb = (b - 0.5f) * k;
+            break;
+        }
+        case VCamTintModeTricolor: {
+            float tr = 0, tg = 0, tb = 0;
+            if (r >= g && r >= b)      tr = 1.0f;
+            else if (g >= b)           tg = 1.0f;
+            else                       tb = 1.0f;
+            const float boost = 0.9f * amount;
+            const float cut   = 0.55f * amount;
+            gr = 1.0f + (tr ?  boost : -cut);
+            gg = 1.0f + (tg ?  boost : -cut);
+            gb = 1.0f + (tb ?  boost : -cut);
+            break;
+        }
+        case VCamTintModeFollow:
+        default: {
+            const float mean = (r + g + b) / 3.0f;
+            // Below ~4% the colour is noise; a tint derived from it just
+            // darkens the frame.
+            if (mean < 0.04f) return img;
+            const float k = amount * 0.8f / mean;
+            gr = 1.0f + (r - mean) * k;
+            gg = 1.0f + (g - mean) * k;
+            gb = 1.0f + (b - mean) * k;
+            break;
+        }
+    }
+
+    gr = fminf(fmaxf(gr, 0.25f), 2.2f);
+    gg = fminf(fmaxf(gg, 0.25f), 2.2f);
+    gb = fminf(fmaxf(gb, 0.25f), 2.2f);
+
+    CIFilter *matrix = [CIFilter filterWithName:@"CIColorMatrix"];
+    if (!matrix) return img;
+    [matrix setValue:img forKey:kCIInputImageKey];
+    [matrix setValue:[CIVector vectorWithX:gr Y:0 Z:0 W:0] forKey:@"inputRVector"];
+    [matrix setValue:[CIVector vectorWithX:0 Y:gg Z:0 W:0] forKey:@"inputGVector"];
+    [matrix setValue:[CIVector vectorWithX:0 Y:0 Z:gb W:0] forKey:@"inputBVector"];
+    [matrix setValue:[CIVector vectorWithX:0 Y:0 Z:0 W:1] forKey:@"inputAVector"];
+    [matrix setValue:[CIVector vectorWithX:br Y:bg Z:bb W:0]
+              forKey:@"inputBiasVector"];
+    CIImage *out = matrix.outputImage;
+    return out ?: img;
+}
+
+- (CIImage *)normalizeOrigin:(CIImage *)img {    CGRect e = img.extent;
     if (e.origin.x == 0 && e.origin.y == 0) return img;
     return [img imageByApplyingTransform:
             CGAffineTransformMakeTranslation(-e.origin.x, -e.origin.y)];

@@ -101,6 +101,9 @@ static inline os_log_t vcam_log(void) {
 #define kVCamPrefAdvancedHooks  "advancedHooks"  // audio + movie-recording hooks
 #define kVCamPrefHUDPosition    "hudPosition"    // "topLeft"|"topRight"|"bottomLeft"|"bottomRight"
 #define kVCamPrefHUDOpacity     "hudOpacity"     // 0.0…1.0
+#define kVCamPrefTintEnabled    "tintEnabled"    // colour picker on/off (default off)
+#define kVCamPrefTintMode       "tintMode"       // 0 follow / 1 tricolor / 2 bias
+#define kVCamPrefTintAmount     "tintAmount"     // 0.0…1.0
 
 // ── Default values ────────────────────────────────────────────────────────
 #define kVCamDefaultEnabled     0

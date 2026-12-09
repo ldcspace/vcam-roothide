@@ -50,6 +50,7 @@
     UIButton *_pauseBtn;
     UIButton *_mirrorBtn;
     UIButton *_cameraBtn;
+    UIButton *_pickerBtn;
     UIButton *_muteBtn;
     UIView   *_indicator;
     UILabel  *_statusLabel;
@@ -121,10 +122,22 @@
          forControlEvents:UIControlEventTouchUpInside];
     [self.view addSubview:_cameraBtn];
 
+    // Colour picker toggle. Off by default; the ring only exists while this is
+    // on, and the daemon skips tinting entirely when it is off.
+    _pickerBtn = [UIButton buttonWithType:UIButtonTypeCustom];
+    _pickerBtn.frame              = CGRectMake(6, 113, 76, 24);
+    _pickerBtn.layer.cornerRadius = 6;
+    _pickerBtn.titleLabel.font    = [UIFont systemFontOfSize:12 weight:UIFontFontWeightBold];
+    [_pickerBtn setTitle:@"取色" forState:UIControlStateNormal];
+    [_pickerBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
+    [_pickerBtn addTarget:self action:@selector(pickerTapped)
+         forControlEvents:UIControlEventTouchUpInside];
+    [self.view addSubview:_pickerBtn];
+
     // Mute, full width below the others. Shown only in Microphone audio mode;
     // the window grows to make room (see -refresh). Starts hidden.
     _muteBtn = [UIButton buttonWithType:UIButtonTypeCustom];
-    _muteBtn.frame              = CGRectMake(6, 113, 76, 24);
+    _muteBtn.frame              = CGRectMake(6, 141, 76, 24);
     _muteBtn.layer.cornerRadius = 6;
     _muteBtn.titleLabel.font    = [UIFont systemFontOfSize:11 weight:UIFontWeightBold];
     [_muteBtn setTitleColor:[UIColor whiteColor] forState:UIControlStateNormal];
@@ -180,6 +193,13 @@
     }
     _cameraBtn.alpha = st.enabled ? 1.0 : 0.35;
 
+    // Picker toggle: pink when the ring is live, dim grey when it is off.
+    BOOL tintOn = st.tintEnabled != 0;
+    _pickerBtn.backgroundColor = tintOn
+        ? [[UIColor systemPinkColor] colorWithAlphaComponent:0.9]
+        : [[UIColor darkGrayColor] colorWithAlphaComponent:0.55];
+    _pickerBtn.titleLabel.alpha = tintOn ? 1.0 : 0.8;
+
     BOOL micMode = (st.audioMode == VCamAudioMicrophone);
     _muteBtn.hidden = !micMode;
     if (micMode) {
@@ -194,7 +214,7 @@
 
     UIWindow *win = self.view.window;
     if (win) {
-        CGFloat wantH = micMode ? 143 : 115;
+        CGFloat wantH = micMode ? 171 : 143;
         if (fabs(win.frame.size.height - wantH) > 0.5) {
             CGRect f = win.frame;
             f.size.height = wantH;
@@ -226,6 +246,14 @@
     VCamConfig *cfg = [VCamConfig shared];
     [cfg reload];
     cfg.mirrorH = !cfg.mirrorH;
+    [self refresh];
+    [self haptic:UIImpactFeedbackStyleLight];
+}
+
+- (void)pickerTapped {
+    VCamConfig *cfg = [VCamConfig shared];
+    [cfg reload];
+    cfg.tintEnabled = !cfg.tintEnabled;   // commits and republishes
     [self refresh];
     [self haptic:UIImpactFeedbackStyleLight];
 }

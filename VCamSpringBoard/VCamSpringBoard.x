@@ -18,6 +18,7 @@
 #import "../Shared/VCamConfig.h"
 #import "../Shared/VCamHUDBridge.h"
 #import "../Shared/VCamFloatingHUD.h"
+#import "../Shared/VCamColorPicker.h"
 #import "../Shared/VCamTypes.h"
 
 static dispatch_source_t gHeartbeatTimer = nil;   // lives as long as SpringBoard
@@ -39,6 +40,7 @@ static void vcam_springboard_bootstrap(void) {
     vcam_notify_observe(kVCamNotifyConfigChanged, dispatch_get_main_queue(), ^{
         [[VCamConfig shared] reload];
         [[VCamFloatingHUD shared] refresh];
+        [[VCamColorPicker shared] refresh];
     });
 
     vcam_notify_observe(kVCamNotifyToggleHUD, dispatch_get_main_queue(), ^{
@@ -63,6 +65,7 @@ static void vcam_springboard_bootstrap(void) {
     VCamSharedState st;
     vcam_shm_read(&st);
     if (st.hudEnabled) [[VCamFloatingHUD shared] presentInScene:nil];
+    [[VCamColorPicker shared] refresh];   // shows the ring only if tintEnabled
 
     VCamLogI("VCamHUD: SpringBoard bootstrap complete (hudEnabled=%d)",
              (int)st.hudEnabled);

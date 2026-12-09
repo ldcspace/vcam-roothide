@@ -122,6 +122,27 @@ VCAM_BOOL_PROP(perAppEnabled, setPerAppEnabled, kVCamPrefPerAppEnabled, NO)
 // paths misbehaves; preview substitution keeps working regardless.
 VCAM_BOOL_PROP(advancedHooks, setAdvancedHooks, kVCamPrefAdvancedHooks, YES)
 
+// Colour picker: default off, default mode follow, default strength 60%.
+VCAM_BOOL_PROP(tintEnabled,   setTintEnabled,   kVCamPrefTintEnabled,   NO)
+
+- (VCamTintMode)tintMode {
+    return (VCamTintMode)[self integerForKey:@kVCamPrefTintMode
+                                defaultValue:VCamTintModeFollow];
+}
+- (void)setTintMode:(VCamTintMode)m {
+    [self setObject:@(m) forKey:@kVCamPrefTintMode];
+    [self commit];
+}
+
+- (float)tintAmount {
+    float a = [self floatForKey:@kVCamPrefTintAmount defaultValue:0.6f];
+    return MAX(0.0f, MIN(1.0f, a));
+}
+- (void)setTintAmount:(float)a {
+    [self setObject:@(MAX(0.0f, MIN(1.0f, a))) forKey:@kVCamPrefTintAmount];
+    [self commit];
+}
+
 #undef VCAM_BOOL_PROP
 
 - (VCamCameraScope)cameraScope {
@@ -253,6 +274,9 @@ VCAM_BOOL_PROP(advancedHooks, setAdvancedHooks, kVCamPrefAdvancedHooks, YES)
     s.perAppEnabled = self.perAppEnabled ? 1 : 0;
     s.cameraScope   = (uint8_t)self.cameraScope;
     s.advancedHooks = self.advancedHooks ? 1 : 0;
+    s.tintEnabled   = self.tintEnabled   ? 1 : 0;
+    s.tintMode      = (uint8_t)self.tintMode;
+    s.tintAmount    = (uint8_t)lrintf(self.tintAmount * 255.0f);
     return s;
 }
 
@@ -274,6 +298,14 @@ VCAM_BOOL_PROP(advancedHooks, setAdvancedHooks, kVCamPrefAdvancedHooks, YES)
     next.hudAlive        = live.hudAlive;
     next.clientAllowed   = live.clientAllowed;
     next.activeCameraPos = live.activeCameraPos;   // owned by VCamClient
+
+    // The picker owns the sampled colour and its position: it updates them at
+    // 15 Hz, and a whole-state write from here would keep reverting them.
+    next.tintR   = live.tintR;
+    next.tintG   = live.tintG;
+    next.tintB   = live.tintB;
+    next.pickerX = live.pickerX;
+    next.pickerY = live.pickerY;
 
     if (quiet) vcam_shm_write_quiet(&next);
     else       vcam_shm_write(&next);

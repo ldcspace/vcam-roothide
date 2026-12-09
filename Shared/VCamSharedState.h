@@ -95,7 +95,7 @@ typedef enum : uint8_t {
 // region has a different layout, so the version change forces a clean
 // reinitialise rather than a field-by-field misread.
 #define kVCamShmMagic   ((uint32_t)0x57424643u)   // 'WBFC'
-#define kVCamShmVersion ((uint16_t)6u)
+#define kVCamShmVersion ((uint16_t)7u)            // 7: tint block replaced _pad1
 
 // -- Shared hot-path state (one cache line, seqlock-protected) ------------
 // Writer bumps seq to odd before writing and to even after. Readers loop
@@ -130,7 +130,18 @@ typedef struct __attribute__((aligned(64))) {
     uint8_t           cameraScope;      // 51 : VCamCameraScope (user's choice)
     uint8_t           activeCameraPos;  // 52 : VCamCameraPos (client-reported)
     uint8_t           advancedHooks;    // 53 : 1 = audio + movie-recording hooks on
-    uint8_t           _pad1[10];        // 54 : pad to 64
+    // -- colour picker (see VCamColorPicker) ---------------------------------
+    // The config owns enabled/mode/amount; the picker owns the sampled colour
+    // and its on-screen position. Everything fits in the ten spare bytes, so
+    // the state stays exactly one cache line and the seqlock needs no change.
+    uint8_t           tintEnabled;      // 54 : 1 = tint + picker active
+    uint8_t           tintMode;         // 55 : VCamTintMode
+    uint8_t           tintAmount;       // 56 : 0…255 = strength
+    uint8_t           tintR;            // 57 : sampled colour
+    uint8_t           tintG;            // 58
+    uint8_t           tintB;            // 59
+    uint16_t          pickerX;          // 60 : normalised 0…65535
+    uint16_t          pickerY;          // 62
 } VCamSharedState;
 
 _Static_assert(sizeof(VCamSharedState) == 64,
@@ -161,6 +172,13 @@ typedef enum : uint32_t {
     VCamTierDiscoveredHooks  = 2,  // hook every *SinkNode found by discovery
     VCamTierClientSide       = 3,  // give up in-daemon; the app-side library owns it
 } VCamTier;
+
+/// How a picked colour is applied to the frame.
+typedef enum : uint8_t {
+    VCamTintModeFollow   = 0,  // shift the whole frame toward the colour
+    VCamTintModeTricolor = 1,  // snap the colour to red / green / blue first
+    VCamTintModeBias     = 2,  // small per-channel lift, like a fill light
+} VCamTintMode;
 
 // -- Daemon diagnostics (second cache line) -------------------------------
 // Written only by the camera daemon, read by everyone. All fields are atomics
@@ -256,6 +274,13 @@ void vcam_shm_set_client_allowed(uint8_t allowed);
 void vcam_shm_set_active_camera_pos(uint8_t pos);
 void vcam_shm_set_hud_alive(uint8_t alive, double heartbeat);
 void vcam_shm_set_hud_enabled(uint8_t enabled);
+
+/// Colour picked from the screen. Owned by the picker: never written back from
+/// a whole-state publish, or the daemon would flicker between stale colours.
+void vcam_shm_set_tint_color(uint8_t r, uint8_t g, uint8_t b);
+
+/// Where the picker ring currently sits, normalised 0…65535.
+void vcam_shm_set_picker_point(uint16_t nx, uint16_t ny);
 
 /// Post a Darwin notification by name.
 void vcam_notify_post(const char *name);

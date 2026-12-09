@@ -446,6 +446,35 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
                        set:^(BOOL v) { cfg.advancedHooks = v; }],
     ]]];
 
+    // ---- Colour picker ------------------------------------------------
+    NSString *tintFooter =
+        @"取色环默认关闭，也可以从悬浮菜单的「取色」按钮开关。"
+        "「跟随」按屏幕色整体偏移；「三色」先把采样色吸附到红/绿/蓝；"
+        "「补光」只抬色偏、不压暗部。强度 0 等同于关闭。";
+    [s addObject:[VCamSection header:@"取色调色" footer:tintFooter rows:@[
+        [VCamRow switchRow:@"取色环"
+                  subtitle:@"悬浮菜单里也有这个开关"
+                       get:^BOOL { return cfg.tintEnabled; }
+                       set:^(BOOL v) { cfg.tintEnabled = v; [weakSelf rebuildSections]; }],
+        [VCamRow segmentRow:@"取色模式"
+                     titles:@[@"跟随", @"三色", @"补光"]
+                     values:@[@(VCamTintModeFollow), @(VCamTintModeTricolor),
+                              @(VCamTintModeBias)]
+                        get:^NSInteger { return cfg.tintMode; }
+                        set:^(NSInteger v) { cfg.tintMode = (VCamTintMode)v; }],
+        [VCamRow sliderRow:@"取色强度"
+                       min:0.0f max:1.0f
+                       get:^float { return cfg.tintAmount; }
+                       set:^(float v) { cfg.tintAmount = v; }],
+        [VCamRow valueRow:@"当前取色" value:^NSString * {
+            VCamSharedState st;
+            vcam_shm_read(&st);
+            if (!st.tintEnabled) return @"关闭";
+            return [NSString stringWithFormat:@"#%02X%02X%02X",
+                                              st.tintR, st.tintG, st.tintB];
+        }],
+    ]]];
+
     // ---- Audio --------------------------------------------------------
     NSMutableArray<VCamRow *> *audioRows = [NSMutableArray arrayWithObject:
         [VCamRow segmentRow:@"声音"

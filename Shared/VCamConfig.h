@@ -56,6 +56,11 @@ NS_ASSUME_NONNULL_BEGIN
 @property (nonatomic, assign) VCamCameraScope cameraScope;
 @property (nonatomic, assign) BOOL           advancedHooks;
 
+// Colour picker. Off by default: it costs a screen capture every few frames.
+@property (nonatomic, assign) BOOL           tintEnabled;
+@property (nonatomic, assign) VCamTintMode   tintMode;
+@property (nonatomic, assign) float          tintAmount;   // 0…1
+
 @property (nonatomic, copy, nullable)   NSString *sourcePath;
 @property (nonatomic, copy, nullable)   NSString *audioPath;
 

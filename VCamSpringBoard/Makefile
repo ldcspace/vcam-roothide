@@ -17,7 +17,8 @@ WBFCVCamSpring_FILES = VCamSpringBoard.x \
                        ../Shared/VCamDiagnostics.c \
                        ../Shared/VCamConfig.m \
                        ../Shared/VCamHUDBridge.m \
-                       ../Shared/VCamFloatingHUD.m
+                       ../Shared/VCamFloatingHUD.m \
+                       ../Shared/VCamColorPicker.m
 
 WBFCVCamSpring_FRAMEWORKS = UIKit Foundation CoreGraphics
 

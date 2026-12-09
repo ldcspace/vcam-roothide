@@ -247,6 +247,19 @@ void vcam_shm_set_hud_enabled(uint8_t enabled) {
     if (vcam_shm_header_ok()) g_shm->hudEnabled = enabled ? 1 : 0;
 }
 
+void vcam_shm_set_tint_color(uint8_t r, uint8_t g, uint8_t b) {
+    if (!vcam_shm_header_ok()) return;
+    g_shm->tintR = r;
+    g_shm->tintG = g;
+    g_shm->tintB = b;
+}
+
+void vcam_shm_set_picker_point(uint16_t nx, uint16_t ny) {
+    if (!vcam_shm_header_ok()) return;
+    g_shm->pickerX = nx;
+    g_shm->pickerY = ny;
+}
+
 // -- notifications --------------------------------------------------------
 void vcam_notify_post(const char *name) {
     if (name) notify_post(name);
