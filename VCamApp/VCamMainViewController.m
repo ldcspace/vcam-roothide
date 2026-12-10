@@ -510,6 +510,16 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
             c.tintAmount = 0.6f;
             [weakSelf rebuildSections];
         }],
+        [VCamRow buttonRow:@"取色：完全关闭"
+               destructive:YES
+                    action:^{
+            // Belt and braces for "is the tint really off": this stops the ring
+            // AND makes the daemon skip the matrix entirely, so any residual
+            // cast can only be the format path, not leftover state.
+            VCamConfig *c = [VCamConfig shared];
+            c.tintEnabled = NO;
+            [weakSelf rebuildSections];
+        }],
     ]]];
 
     // ---- Audio --------------------------------------------------------
