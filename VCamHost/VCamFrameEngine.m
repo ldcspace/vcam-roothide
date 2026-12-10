@@ -398,8 +398,24 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     if (autoRot) rotation = (VCamRotation)(((int)rotation + autoRot) % 360);
 
     // Fold the orientation into the cache key so a camera flip never serves a
-    // buffer rendered for the other orientation.
+    // buffer rendered for the other orientation. The tint parameters go in too:
+    // the picker changes them at 15 Hz while the source generation for a still
+    // frame never moves, and a cache hit would otherwise serve a buffer rendered
+    // with the previous colour forever.
     uint64_t cacheGen = generation * 4u + (autoRot == 0 ? 0u : (autoRot == 90 ? 1u : 2u));
+    {
+        VCamSharedState tst;
+        vcam_shm_read(&tst);
+        if (tst.tintEnabled && tst.tintAmount) {
+            const uint64_t tintBits =
+                ((uint64_t)tst.tintMode   << 40) |
+                ((uint64_t)tst.tintAmount << 32) |
+                ((uint64_t)tst.tintR      << 16) |
+                ((uint64_t)tst.tintG      <<  8) |
+                ((uint64_t)tst.tintB);
+            cacheGen = cacheGen * 0x9E3779B97F4A7C15ull ^ tintBits;
+        }
+    }
 
     // Fast path: this shape was already rendered from this source frame.
     CVPixelBufferRef cached = [variant cachedBufferForGeneration:cacheGen];
@@ -984,6 +1000,7 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     [matrix setValue:[CIVector vectorWithX:br Y:bg Z:bb W:0]
               forKey:@"inputBiasVector"];
     CIImage *out = matrix.outputImage;
+    if (out) vcam_diag_note_tinted_frame();   // proof the matrix ran, not just existed
     return out ?: img;
 }
 

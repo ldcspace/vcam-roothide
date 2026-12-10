@@ -174,6 +174,9 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
 @property (nonatomic, strong) UILabel *bannerLabel;
 
 - (BOOL)spawnKillall:(const char *)processName;
+- (BOOL)hasDebugFlag:(NSUInteger)bit;
+- (void)setDebugFlag:(NSUInteger)bit on:(BOOL)on;
+- (void)restartCameraDaemonQuietly;
 - (void)alert:(NSString *)title message:(NSString *)message;
 @end
 
@@ -424,6 +427,19 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
                         cfg.fitMode  = VCamFitFill;
                         [weakSelf rebuildSections];
                     }],
+        // Photos and videos are rendered into LANDSCAPE sensor buffers and the
+        // consumer rotates them back; if that pre-rotation picks the wrong
+        // direction the captured result is upside down while the preview looks
+        // right. Both switches write the daemon's debug.flags file and restart
+        // it, because the daemon caches those flags at startup.
+        [VCamRow switchRow:@"拍照/录像方向反转"
+                  subtitle:@"预览正常但照片/视频倒过来时打开"
+                       get:^BOOL { return [weakSelf hasDebugFlag:16]; }
+                       set:^(BOOL v) { [weakSelf setDebugFlag:16 on:v]; }],
+        [VCamRow switchRow:@"关闭预旋转"
+                  subtitle:@"上面那个也修不好时再试"
+                       get:^BOOL { return [weakSelf hasDebugFlag:32]; }
+                       set:^(BOOL v) { [weakSelf setDebugFlag:32 on:v]; }],
     ]]];
 
     // ---- Camera -------------------------------------------------------
@@ -867,6 +883,37 @@ didPickDocumentsAtURLs:(NSArray<NSURL *> *)urls {
         }
     }]];
     [self presentViewController:a animated:YES completion:nil];
+}
+
+// -- Debug flags (daemon-side switches) -----------------------------------
+// The daemon reads <tweak dir>/debug.flags once at startup, so a change here is
+// followed by a daemon restart to take effect.
+- (NSString *)debugFlagsPath {
+    return [VCamLibraryDir() stringByAppendingPathComponent:@"debug.flags"];
+}
+
+- (BOOL)hasDebugFlag:(NSUInteger)bit {
+    NSString *s = [NSString stringWithContentsOfFile:[self debugFlagsPath]
+                                            encoding:NSUTF8StringEncoding error:nil];
+    NSUInteger flags = s ? (NSUInteger)strtoul(s.UTF8String, NULL, 0) : 0;
+    return (flags & bit) != 0;
+}
+
+- (void)setDebugFlag:(NSUInteger)bit on:(BOOL)on {
+    // Preserve every other bit the user may have set by hand.
+    NSString *s = [NSString stringWithContentsOfFile:[self debugFlagsPath]
+                                            encoding:NSUTF8StringEncoding error:nil];
+    NSUInteger all = s ? (NSUInteger)strtoul(s.UTF8String, NULL, 0) : 0;
+    all = on ? (all | bit) : (all & ~bit);
+    [[NSString stringWithFormat:@"%lu", (unsigned long)all]
+        writeToFile:[self debugFlagsPath] atomically:YES
+         encoding:NSUTF8StringEncoding error:nil];
+    [self restartCameraDaemonQuietly];
+}
+
+- (void)restartCameraDaemonQuietly {
+    [self spawnKillall:"cameracaptured"];
+    [self spawnKillall:"mediaserverd"];
 }
 
 /// Runs `killall -9 <name>`. Returns YES if the child was spawned and exited 0.

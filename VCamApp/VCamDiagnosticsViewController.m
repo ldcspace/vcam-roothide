@@ -341,6 +341,36 @@ static const VCamHookInfo kHooks[] = {
         [VCamDiagRow label:@"HUD 存活" value:st.hudAlive ? @"是" : @"否"],
     ]]];
 
+    // ---- Colour picker ------------------------------------------------
+    // "已着色帧" is the number that settles the argument: it is bumped inside
+    // the render path right after the colour matrix runs, so zero there while
+    // the picker is on means the tint never reached a frame.
+    {
+        NSString *modeName = st.tintMode == VCamTintModeTricolor ? @"三色"
+                           : st.tintMode == VCamTintModeBias     ? @"补光"
+                           : st.tintMode == VCamTintModeTest     ? @"测试（整帧偏红）"
+                           : @"跟随";
+        NSString *tintColor = st.tintEnabled
+            ? [NSString stringWithFormat:@"#%02X%02X%02X", st.tintR, st.tintG, st.tintB]
+            : @"—";
+        [out addObject:[VCamDiagSection
+            header:@"取色"
+            footer:@"「已着色帧」由守护进程在每次跑完色彩矩阵后加一。取色开着而它一直是 0，说明着色没进到渲染路径；它在涨但画面没变，说明是 sink 把帧丢了。"
+              rows:@[
+            [VCamDiagRow label:@"取色开关" value:st.tintEnabled ? @"开" : @"关"],
+            [VCamDiagRow label:@"模式"     value:modeName],
+            [VCamDiagRow label:@"强度"
+                         value:[NSString stringWithFormat:@"%u%%",
+                                (unsigned)(st.tintAmount * 100u / 255u)]],
+            [VCamDiagRow label:@"采样色"   value:tintColor],
+            [VCamDiagRow label:@"已着色帧"
+                         value:[self formatCount:atomic_load(&d.framesTinted)]
+                          note:nil
+                         color:atomic_load(&d.framesTinted) ? UIColor.systemGreenColor
+                                                            : UIColor.secondaryLabelColor],
+        ]]];
+    }
+
     // ---- Capture graph ----------------------------------------------
     // Nodes the daemon found. The ones flagged recording-related ([*]) and not
     // marked hooked are the candidates for why a recorded clip still captures

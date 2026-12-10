@@ -95,7 +95,7 @@ typedef enum : uint8_t {
 // region has a different layout, so the version change forces a clean
 // reinitialise rather than a field-by-field misread.
 #define kVCamShmMagic   ((uint32_t)0x57424643u)   // 'WBFC'
-#define kVCamShmVersion ((uint16_t)7u)            // 7: tint block replaced _pad1
+#define kVCamShmVersion ((uint16_t)8u)            // 8: diagnostics gained framesTinted
 
 // -- Shared hot-path state (one cache line, seqlock-protected) ------------
 // Writer bumps seq to odd before writing and to even after. Readers loop
@@ -205,7 +205,11 @@ typedef struct __attribute__((aligned(64))) {
                                        //      A DELIBERATE non-replacement, so the
                                        //      arbiter must not read it as failure
                                        //      and escalate.
-    _Atomic uint8_t  _pad[56];         // 72 : reserve the rest of the line
+    _Atomic uint64_t framesTinted;     // 72 : frames that actually went through
+                                       //      the colour-picker matrix. Zero while
+                                       //      the picker is on means the render
+                                       //      path never saw the tint.
+    _Atomic uint8_t  _pad[48];         // 80 : reserve the rest of the line
 } VCamDiagnostics;
 
 _Static_assert(sizeof(VCamDiagnostics) == 128,

@@ -31,6 +31,8 @@ void vcam_diag_note_driven_frame(void)  { VCAM_BUMP(framesDriven, 1);   }
 void vcam_diag_note_render(void)        { VCAM_BUMP(renders, 1);        }
 void vcam_diag_note_cache_hit(void)     { VCAM_BUMP(cacheHits, 1);      }
 
+void vcam_diag_note_tinted_frame(void)  { VCAM_BUMP(framesTinted, 1);   }
+
 void vcam_diag_note_declined_format(uint32_t fourCC) {
     VCamDiagnostics *d = vcam_shm_diag_ptr();
     if (!d) return;
