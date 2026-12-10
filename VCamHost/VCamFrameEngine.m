@@ -9,6 +9,7 @@
 
 #import <AVFoundation/AVFoundation.h>
 #import <CoreImage/CoreImage.h>
+#import <Vision/Vision.h>
 #import <objc/runtime.h>
 #include <mach/mach_time.h>
 #include <math.h>
@@ -112,6 +113,16 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
 
     NSMutableArray<VCamSinkRef *> *_remoteSinks;
     os_unfair_lock                 _sinkLock;
+
+    // -- Face tracking for the colour picker ------------------------------
+    // A screen flash lights the face most and the background least, so the tint
+    // has to be anchored on the face rather than the frame centre. Vision runs
+    // on its own queue at ~5 Hz -- never on the render thread -- and the result
+    // is smoothed so the glow does not jitter frame to frame.
+    dispatch_queue_t _faceQueue;
+    CGRect           _faceRect;          // normalised, origin bottom-left
+    BOOL             _faceBusy;
+    CFTimeInterval   _lastFaceCheck;
 }
 
 + (VCamFrameEngine *)sharedEngine {
@@ -134,6 +145,10 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     _zoom        = kVCamDefaultZoom;
     _loopOffset  = kCMTimeZero;
     _lastPTS     = kCMTimeZero;
+    _faceRect    = CGRectNull;
+    _faceQueue   = dispatch_queue_create("com.yiffysec.vcam.face",
+                                         DISPATCH_QUEUE_SERIAL);
+    _lastFaceCheck = -DBL_MAX;
     return self;
 }
 
@@ -1032,28 +1047,58 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     // close to the screen and fades toward the edges. A uniform gain over the
     // frame is the one thing a colour-flash liveness check can rule out, because
     // the background then changes exactly as much as the face. Blend the tint
-    // through a soft radial mask so the centre takes the full shift and the
-    // edges take almost none. Test mode stays global on purpose -- it exists to
-    // prove the matrix ran, not to look plausible.
-    // debug.flags bit 7: force a uniform gain instead of the radial mask.
+    // through a soft radial mask anchored on the face, so the centre of the face
+    // takes the full shift and the edges take almost none. Test mode stays
+    // global on purpose -- it exists to prove the matrix ran, not to look real.
+    // debug.flags bit 7 forces the uniform version for comparison.
     const uint32_t kUniformTintFlag = 128u;
     const BOOL uniform = ((vcam_debug_flags() & kUniformTintFlag) != 0) ||
                          (st.tintMode == VCamTintModeTest);
     if (!uniform) {
         CGRect e = img.extent;
         if (!CGRectIsEmpty(e)) {
+            [self updateFaceRectIfNeeded:img];
+
+            CGRect face;
+            os_unfair_lock_lock(&_sourceLock);
+            face = _faceRect;
+            os_unfair_lock_unlock(&_sourceLock);
+
             const CGFloat shortSide = MIN(e.size.width, e.size.height);
+            CGFloat cx, cy, r0, r1;
+            if (!CGRectIsNull(face)) {
+                // Vision normalises with the origin at the bottom left, which is
+                // also CoreImage's convention: no flipping needed.
+                cx = e.origin.x + CGRectGetMidX(face) * e.size.width;
+                cy = e.origin.y + CGRectGetMidY(face) * e.size.height;
+                const CGFloat faceShort = MIN(CGRectGetWidth(face)  * e.size.width,
+                                              CGRectGetHeight(face) * e.size.height);
+                r0 = faceShort * 0.55;    // full strength to the edge of the face
+                r1 = faceShort * 1.35;    // gone by roughly one face-width out
+            } else {
+                cx = CGRectGetMidX(e);
+                cy = CGRectGetMidY(e);
+                r0 = shortSide * 0.22;
+                r1 = shortSide * 0.78;
+            }
+
             CIFilter *grad = [CIFilter filterWithName:@"CIRadialGradient"];
-            [grad setValue:[CIVector vectorWithX:CGRectGetMidX(e)
-                                                Y:CGRectGetMidY(e)]
-                    forKey:@"inputCenter"];
-            [grad setValue:@(shortSide * 0.18) forKey:@"inputRadius0"];
-            [grad setValue:@(shortSide * 0.62) forKey:@"inputRadius1"];
+            [grad setValue:[CIVector vectorWithX:cx Y:cy] forKey:@"inputCenter"];
+            [grad setValue:@(r0) forKey:@"inputRadius0"];
+            [grad setValue:@(r1) forKey:@"inputRadius1"];
             [grad setValue:[CIColor colorWithRed:1 green:1 blue:1 alpha:1]
                     forKey:@"inputColor0"];
             [grad setValue:[CIColor colorWithRed:0 green:0 blue:0 alpha:1]
                     forKey:@"inputColor1"];
-            CIImage *mask = [grad.outputImage imageByCroppingToRect:e];
+
+            // Soften the edge: a hard ring reads as a spotlight, and a spotlight
+            // moving with the face is its own artefact.
+            CIImage *mask = grad.outputImage;
+            if (mask) {
+                mask = [[mask imageByClampingToExtent]
+                          imageByApplyingGaussianBlurWithSigma:MAX(2.0, shortSide * 0.02)];
+                mask = [mask imageByCroppingToRect:e];
+            }
 
             CIFilter *blend = [CIFilter filterWithName:@"CIBlendWithMask"];
             if (mask && blend) {
@@ -1068,6 +1113,58 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
 
     vcam_diag_note_tinted_frame();   // proof the matrix ran, not just existed
     return out;
+}
+
+// -- Face anchor -------------------------------------------------------------
+// Runs on its own serial queue, at most five times a second, on a 320 px copy.
+// Nothing here may block the render thread: the frame path only ever reads the
+// cached rectangle under the source lock.
+- (void)updateFaceRectIfNeeded:(CIImage *)img {
+    const CFTimeInterval now = CACurrentMediaTime();
+    if (_faceBusy || now - _lastFaceCheck < 0.2) return;
+
+    CGRect extent = img.extent;
+    if (CGRectIsEmpty(extent)) return;
+
+    _faceBusy = YES;
+    _lastFaceCheck = now;
+
+    const CGFloat longest = MAX(extent.size.width, extent.size.height);
+    const CGFloat scale = (longest > 0) ? (320.0 / longest) : 1.0;
+    CIImage *small = [img imageByApplyingTransform:CGAffineTransformMakeScale(scale, scale)];
+
+    __weak typeof(self) weakSelf = self;
+    dispatch_async(_faceQueue, ^{
+        typeof(self) self2 = weakSelf;
+        if (!self2) return;
+
+        VNDetectFaceRectanglesRequest *req = [[VNDetectFaceRectanglesRequest alloc] init];
+        VNImageRequestHandler *handler =
+            [[VNImageRequestHandler alloc] initWithCIImage:small options:@{}];
+        NSError *error = nil;
+        [handler performRequests:@[req] error:&error];
+
+        CGRect found = CGRectNull;
+        if (!error && req.results.count > 0) {
+            found = req.results.firstObject.boundingBox;   // normalised
+        }
+
+        os_unfair_lock_lock(&self2->_sourceLock);
+        if (CGRectIsNull(found)) {
+            self2->_faceRect = CGRectNull;
+        } else if (CGRectIsNull(self2->_faceRect)) {
+            self2->_faceRect = found;
+        } else {
+            const CGFloat a = 0.25;                        // EMA, kills jitter
+            CGRect p = self2->_faceRect;
+            self2->_faceRect = CGRectMake(p.origin.x + (found.origin.x - p.origin.x) * a,
+                                          p.origin.y + (found.origin.y - p.origin.y) * a,
+                                          p.size.width  + (found.size.width  - p.size.width)  * a,
+                                          p.size.height + (found.size.height - p.size.height) * a);
+        }
+        self2->_faceBusy = NO;
+        os_unfair_lock_unlock(&self2->_sourceLock);
+    });
 }
 
 - (CIImage *)normalizeOrigin:(CIImage *)img {
