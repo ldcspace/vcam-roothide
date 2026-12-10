@@ -44,18 +44,13 @@ static void vcam_attach_color_metadata(CVPixelBufferRef buf, OSType format) {
                               kCVImageBufferYCbCrMatrix_ITU_R_709_2,
                               kCVAttachmentMode_ShouldPropagate);
     } else {
-        // 8-bit BGRA is sRGB, not BT.709. Tagging it BT.709 makes CoreImage read
-        // the bytes through the wrong transfer curve, which shifts the still
-        // path's colour while the video path (real 420v, correctly BT.709) stays
-        // correct -- exactly the "photos are slightly warm, videos are fine"
-        // report. The gains are applied in the working space either way; only
-        // the description of the destination changes.
-        CVBufferSetAttachment(buf, kCVImageBufferColorPrimariesKey,
-                              kCVImageBufferColorPrimaries_SRGB,
-                              kCVAttachmentMode_ShouldPropagate);
-        CVBufferSetAttachment(buf, kCVImageBufferTransferFunctionKey,
-                              kCVImageBufferTransferFunction_sRGB,
-                              kCVAttachmentMode_ShouldPropagate);
+        // 8-bit BGRA is sRGB by convention (there is no sRGB *primaries* constant
+        // in CoreVideo), and tagging it BT.709 makes CoreImage read the bytes
+        // through the wrong transfer curve. That shifted the still path's colour
+        // while the video path -- real 420v, correctly BT.709 -- stayed right,
+        // which is exactly the "photos are slightly warm, videos are fine"
+        // report. Leaving an RGB buffer untagged is the accurate description:
+        // CoreImage already treats it as sRGB.
     }
 }
 
