@@ -483,7 +483,17 @@
     if (!_window) return;
     VCamSharedState st;
     vcam_shm_read(&st);
-    BOOL shouldShow = st.hudEnabled && !_suppressed;
+
+    // A freshly installed build bumps the shared-state version. SpringBoard is
+    // still running the previous dylib until the next respring, so its reads
+    // come back as zeros -- which used to hide the pill for good and look like
+    // "the HUD stopped working". Fall back to the durable config in that case.
+    BOOL enabled = st.hudEnabled != 0;
+    if (!vcam_shm_version_ok()) {
+        [[VCamConfig shared] reload];
+        enabled = [VCamConfig shared].hudEnabled;
+    }
+    BOOL shouldShow = enabled && !_suppressed;
     _window.hidden = !shouldShow;
     if (shouldShow) {
         [(VCamHUDViewController *)_window.rootViewController refresh];

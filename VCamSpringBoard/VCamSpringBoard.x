@@ -64,7 +64,11 @@ static void vcam_springboard_bootstrap(void) {
 
     VCamSharedState st;
     vcam_shm_read(&st);
-    if (st.hudEnabled) [[VCamFloatingHUD shared] presentInScene:nil];
+    // After an upgrade SpringBoard can still be running the previous dylib, so
+    // the shared state reads as zeros; the config file is the durable answer.
+    if (st.hudEnabled || (!vcam_shm_version_ok() && [VCamConfig shared].hudEnabled)) {
+        [[VCamFloatingHUD shared] presentInScene:nil];
+    }
     [[VCamColorPicker shared] refresh];   // shows the ring only if tintEnabled
 
     VCamLogI("VCamHUD: SpringBoard bootstrap complete (hudEnabled=%d)",

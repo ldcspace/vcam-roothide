@@ -266,6 +266,12 @@ VCamDiagnostics *vcam_shm_diag_ptr(void);
 /// Seqlock read -- copies stable state into *out. Never blocks.
 void vcam_shm_read(VCamSharedState *out);
 
+/// 1 when the mapped region was written by a build with this exact struct
+/// layout. 0 when it is unmapped or from another version -- callers that live in
+/// long-running processes (SpringBoard) must treat 0 as "the state I read is
+/// defaults, not the user's settings".
+int  vcam_shm_version_ok(void);
+
 /// Seqlock write -- publishes *in and posts the config-changed notification.
 void vcam_shm_write(const VCamSharedState *in);
 

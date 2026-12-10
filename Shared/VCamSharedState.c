@@ -193,6 +193,10 @@ static int vcam_shm_header_ok(void) {
            g_shm->version == kVCamShmVersion;
 }
 
+int vcam_shm_version_ok(void) {
+    return vcam_shm_header_ok() ? 1 : 0;
+}
+
 static void vcam_shm_write_impl(const VCamSharedState *in, int notify) {
     if (!g_shm || !in) return;
 
