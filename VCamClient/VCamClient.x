@@ -275,21 +275,31 @@ static NSString *vcam_own_bundle_id(void) {
 }
 
 /// Publishes whether the vcam should apply to this process.
+///
+/// The plist is read directly rather than through VCamConfig: -reload republishes
+/// the WHOLE shared state from this process as a side effect, and a failed or
+/// stale read here (this is a sandboxed third-party app, and the companion app
+/// replaces the file atomically) would silently revert every field it does not
+/// own -- the tint mode included, which showed up as "the colour test turns red,
+/// then goes back to following the screen".
 static void vcam_publish_client_verdict(void) {
     if (vcam_shm_open() != 0) return;
 
-    VCamConfig *cfg = [VCamConfig shared];
-    [cfg reload];
+    NSDictionary *raw =
+        [NSDictionary dictionaryWithContentsOfFile:VCamConfigPath()] ?: @{};
+    const BOOL perApp = [raw[@kVCamPrefPerAppEnabled] boolValue];
+    NSArray *list = raw[@kVCamPrefPerAppList];
+    if (![list isKindOfClass:NSArray.class]) list = @[];
 
     NSString *bid = vcam_own_bundle_id();
-    BOOL allowed  = [cfg isAppEnabled:bid];
+    BOOL allowed = !perApp || (bid.length && [list containsObject:bid]);
 
     vcam_shm_set_client_allowed(allowed ? 1 : 0);   // one field, never the whole state
 
     vcam_notify_post(kVCamNotifyClientChanged);
 
     VCamLogI("VCamClient: %{public}@ -> allowed=%d (perApp=%d)",
-             bid, (int)allowed, (int)cfg.perAppEnabled);
+             bid, (int)allowed, (int)perApp);
 }
 
 // -- Active camera position ----------------------------------------------
