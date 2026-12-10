@@ -404,7 +404,7 @@ typedef NS_ENUM(NSInteger, VCamRowKind) {
                        get:^BOOL { return cfg.mirrorV; }
                        set:^(BOOL v) { cfg.mirrorV = v; }],
         [VCamRow sliderRow:@"缩放"
-                       min:1.0f max:4.0f
+                       min:0.5f max:4.0f
                        get:^float { return cfg.zoom; }
                        set:^(float v) { cfg.zoom = v; }],
         [VCamRow sliderRow:@"水平平移"

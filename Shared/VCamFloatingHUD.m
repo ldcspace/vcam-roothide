@@ -307,7 +307,9 @@
 - (void)stepZoom:(float)delta {
     VCamConfig *cfg = [VCamConfig shared];
     [cfg reload];
-    cfg.zoom = fminf(fmaxf(cfg.zoom + delta, 1.0f), 4.0f);
+    // 0.5x shrinks the media inside the frame (black margins); 4x is the upper
+    // clamp. Below 0.5 the picture is too small to be useful.
+    cfg.zoom = fminf(fmaxf(cfg.zoom + delta, 0.5f), 4.0f);
     [self refresh];
     [self haptic:UIImpactFeedbackStyleLight];
 }
@@ -315,6 +317,10 @@
 - (void)stepPanX:(float)dx dy:(float)dy {
     VCamConfig *cfg = [VCamConfig shared];
     [cfg reload];
+    // Pan needs slack to move into. At 1x the source crop (which is where pan
+    // acts above 1x) has none, so a press would look broken; lift the zoom just
+    // far enough that both axes have room.
+    if (cfg.zoom <= 1.0f) cfg.zoom = 1.15f;
     if (dx != 0.0f) cfg.panX = fminf(fmaxf(cfg.panX + dx, -1.0f), 1.0f);
     if (dy != 0.0f) cfg.panY = fminf(fmaxf(cfg.panY + dy, -1.0f), 1.0f);
     [self refresh];

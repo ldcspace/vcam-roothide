@@ -890,22 +890,28 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
                 CGAffineTransformMakeScale(mirrorH ? -1 : 1, mirrorV ? -1 : 1)]];
     }
 
-    // 3 -- Zoom: crop a centred window, then let step 4 scale it up. Pan is
-    //      deliberately NOT applied here: at zoom 1 this crop has no slack, so
-    //      panning would do nothing. It is applied after fitting instead, where
-    //      Fill has real overflow and Fit has real bars.
-    if (zoom > 1.001f) {
+    // 3 -- Zoom in: crop a window out of the source, panning inside it. Above
+    //      1x this crop is where pan lives: it has slack in BOTH axes, which is
+    //      what makes left/right and up/down symmetric.
+    const BOOL zoomingIn = zoom > 1.001f;
+    if (zoomingIn) {
         CGRect e = img.extent;
         CGFloat cw = e.size.width  / zoom;
         CGFloat ch = e.size.height / zoom;
-        CGFloat cx = e.origin.x + (e.size.width  - cw) / 2.0;
-        CGFloat cy = e.origin.y + (e.size.height - ch) / 2.0;
+        CGFloat maxDX = (e.size.width  - cw) / 2.0;
+        CGFloat maxDY = (e.size.height - ch) / 2.0;
+        CGFloat cx = e.origin.x + maxDX + panX * maxDX;
+        CGFloat cy = e.origin.y + maxDY + panY * maxDY;
         img = [self normalizeOrigin:
                [img imageByCroppingToRect:CGRectMake(cx, cy, cw, ch)]];
     }
 
-    // 4 -- Fit to the destination, panning within whatever slack the mode leaves.
-    img = [self fit:img into:target mode:fitMode panX:panX panY:panY];
+    // 4 -- Fit. At or below 1x the crop above did nothing, so the fit is the
+    //      only place pan can act: Fill has overflow where the aspects differ,
+    //      Fit has bars, and zoom below 1 shrinks the image into the frame.
+    img = [self fit:img into:target mode:fitMode zoom:zoom
+               panX:(zoomingIn ? 0.0f : panX)
+               panY:(zoomingIn ? 0.0f : panY)];
     if (!img) return NO;
 
     // 5 -- Colour picker. Reads the hot path directly: the sampled colour
@@ -1013,26 +1019,28 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
 }
 
 - (CIImage *)fit:(CIImage *)img into:(CGSize)target mode:(VCamFitMode)mode
-            panX:(float)panX panY:(float)panY {
+            zoom:(float)zoom panX:(float)panX panY:(float)panY {
     CGRect e = img.extent;
     if (CGRectIsEmpty(e) || CGRectIsInfinite(e)) return nil;
 
     CGFloat sx = target.width  / e.size.width;
     CGFloat sy = target.height / e.size.height;
+    const BOOL shrink = zoom < 0.999f;   // below 1x: the image goes inside the frame
 
     if (mode == VCamFitStretch) {
         img = [self normalizeOrigin:
                [img imageByApplyingTransform:CGAffineTransformMakeScale(sx, sy)]];
     } else {
         CGFloat s = (mode == VCamFitFill) ? MAX(sx, sy) : MIN(sx, sy);
+        if (shrink) s *= zoom;
         img = [self normalizeOrigin:
                [img imageByApplyingTransform:CGAffineTransformMakeScale(s, s)]];
 
         CGRect scaled = img.extent;
         // Pan slides the fitted image inside the slack this mode leaves: the
-        // overflow Fill crops away, or the letterbox Fit pads with black. At
-        // zero slack the term is zero, which is correct -- there is nothing to
-        // slide, and inventing an offset would expose an undefined edge.
+        // overflow Fill crops away, the letterbox Fit pads with black, or the
+        // margin a sub-1x zoom creates. Zero slack means zero movement -- a
+        // made-up offset would expose an undefined edge.
         const CGFloat px = 0.5 + 0.5 * (CGFloat)fminf(fmaxf(panX, -1.0f), 1.0f);
         const CGFloat py = 0.5 + 0.5 * (CGFloat)fminf(fmaxf(panY, -1.0f), 1.0f);
         CGFloat dx = (target.width  - scaled.size.width)  * px;
@@ -1040,10 +1048,10 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
         img = [img imageByApplyingTransform:
                CGAffineTransformMakeTranslation(dx, dy)];
 
-        // Fit leaves bars. Composite over real black so the destination never
-        // receives undefined pixels outside the image's extent -- an infinite
-        // or undefined extent is one of the ways a sink ends up showing noise.
-        if (mode == VCamFitFit) {
+        // Whenever the image no longer covers the frame, the uncovered area must
+        // be real black rather than undefined pixels -- an infinite or undefined
+        // extent is one of the ways a sink ends up showing noise.
+        if (mode == VCamFitFit || shrink) {
             CIImage *black =
                 [[CIImage imageWithColor:[CIColor colorWithRed:0 green:0 blue:0 alpha:1]]
                  imageByCroppingToRect:CGRectMake(0, 0, target.width, target.height)];

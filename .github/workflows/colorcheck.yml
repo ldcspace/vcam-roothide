@@ -30,6 +30,14 @@ jobs:
             -o tintmath
           ./tintmath
 
+      - name: Framing geometry (pure C)
+        run: |
+          set -euo pipefail
+          clang -std=c11 -O2 -Wall -Wextra -lm \
+            tools/colorcheck/framemath.c tools/colorcheck/framemath_test.c \
+            -o framemath
+          ./framemath
+
       - name: Patch average + CPU tint (CoreGraphics)
         run: |
           set -euo pipefail
