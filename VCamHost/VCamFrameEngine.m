@@ -890,21 +890,22 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
                 CGAffineTransformMakeScale(mirrorH ? -1 : 1, mirrorV ? -1 : 1)]];
     }
 
-    // 3 -- Zoom and pan: crop a window, then let step 4 scale it up.
-    if (zoom > 1.001f || panX != 0.0f || panY != 0.0f) {
+    // 3 -- Zoom: crop a centred window, then let step 4 scale it up. Pan is
+    //      deliberately NOT applied here: at zoom 1 this crop has no slack, so
+    //      panning would do nothing. It is applied after fitting instead, where
+    //      Fill has real overflow and Fit has real bars.
+    if (zoom > 1.001f) {
         CGRect e = img.extent;
         CGFloat cw = e.size.width  / zoom;
         CGFloat ch = e.size.height / zoom;
-        CGFloat maxDX = (e.size.width  - cw) / 2.0;
-        CGFloat maxDY = (e.size.height - ch) / 2.0;
-        CGFloat cx = e.origin.x + maxDX + panX * maxDX;
-        CGFloat cy = e.origin.y + maxDY + panY * maxDY;
+        CGFloat cx = e.origin.x + (e.size.width  - cw) / 2.0;
+        CGFloat cy = e.origin.y + (e.size.height - ch) / 2.0;
         img = [self normalizeOrigin:
                [img imageByCroppingToRect:CGRectMake(cx, cy, cw, ch)]];
     }
 
-    // 4 -- Fit to the destination.
-    img = [self fit:img into:target mode:fitMode];
+    // 4 -- Fit to the destination, panning within whatever slack the mode leaves.
+    img = [self fit:img into:target mode:fitMode panX:panX panY:panY];
     if (!img) return NO;
 
     // 5 -- Colour picker. Reads the hot path directly: the sampled colour
@@ -1011,7 +1012,8 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
             CGAffineTransformMakeTranslation(-e.origin.x, -e.origin.y)];
 }
 
-- (CIImage *)fit:(CIImage *)img into:(CGSize)target mode:(VCamFitMode)mode {
+- (CIImage *)fit:(CIImage *)img into:(CGSize)target mode:(VCamFitMode)mode
+            panX:(float)panX panY:(float)panY {
     CGRect e = img.extent;
     if (CGRectIsEmpty(e) || CGRectIsInfinite(e)) return nil;
 
@@ -1027,8 +1029,14 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
                [img imageByApplyingTransform:CGAffineTransformMakeScale(s, s)]];
 
         CGRect scaled = img.extent;
-        CGFloat dx = (target.width  - scaled.size.width)  / 2.0;
-        CGFloat dy = (target.height - scaled.size.height) / 2.0;
+        // Pan slides the fitted image inside the slack this mode leaves: the
+        // overflow Fill crops away, or the letterbox Fit pads with black. At
+        // zero slack the term is zero, which is correct -- there is nothing to
+        // slide, and inventing an offset would expose an undefined edge.
+        const CGFloat px = 0.5 + 0.5 * (CGFloat)fminf(fmaxf(panX, -1.0f), 1.0f);
+        const CGFloat py = 0.5 + 0.5 * (CGFloat)fminf(fmaxf(panY, -1.0f), 1.0f);
+        CGFloat dx = (target.width  - scaled.size.width)  * px;
+        CGFloat dy = (target.height - scaled.size.height) * py;
         img = [img imageByApplyingTransform:
                CGAffineTransformMakeTranslation(dx, dy)];
 
