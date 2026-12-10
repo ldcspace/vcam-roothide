@@ -355,6 +355,10 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
         return NULL;
     }
 
+    // Record what the client negotiated: this is the resolution worth matching
+    // when preparing media, and it is per app, not the sensor's native size.
+    vcam_diag_note_request((uint32_t)width, (uint32_t)height, pixelFormat);
+
     // Snapshot the source and the framing together, so a configuration change
     // mid-render cannot produce a half-transformed frame.
     os_unfair_lock_lock(&_sourceLock);

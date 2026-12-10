@@ -95,7 +95,7 @@ typedef enum : uint8_t {
 // region has a different layout, so the version change forces a clean
 // reinitialise rather than a field-by-field misread.
 #define kVCamShmMagic   ((uint32_t)0x57424643u)   // 'WBFC'
-#define kVCamShmVersion ((uint16_t)8u)            // 8: diagnostics gained framesTinted
+#define kVCamShmVersion ((uint16_t)9u)            // 9: diagnostics records the client's requested shape
 
 // -- Shared hot-path state (one cache line, seqlock-protected) ------------
 // Writer bumps seq to odd before writing and to even after. Readers loop
@@ -209,7 +209,13 @@ typedef struct __attribute__((aligned(64))) {
                                        //      the colour-picker matrix. Zero while
                                        //      the picker is on means the render
                                        //      path never saw the tint.
-    _Atomic uint8_t  _pad[48];         // 80 : reserve the rest of the line
+    // What the client actually asked the capture graph for. This is the number
+    // worth matching when preparing media: it is negotiated per app, and it is
+    // not always the sensor's native size.
+    _Atomic uint32_t lastReqWidth;     // 80
+    _Atomic uint32_t lastReqHeight;    // 84
+    _Atomic uint32_t lastReqFormat;    // 88 : OSType FourCC ('420v', 'BGRA', …)
+    _Atomic uint8_t  _pad[36];         // 92 : reserve the rest of the line
 } VCamDiagnostics;
 
 _Static_assert(sizeof(VCamDiagnostics) == 128,

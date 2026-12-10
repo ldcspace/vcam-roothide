@@ -33,6 +33,14 @@ void vcam_diag_note_cache_hit(void)     { VCAM_BUMP(cacheHits, 1);      }
 
 void vcam_diag_note_tinted_frame(void)  { VCAM_BUMP(framesTinted, 1);   }
 
+void vcam_diag_note_request(uint32_t width, uint32_t height, uint32_t format) {
+    VCamDiagnostics *d = vcam_shm_diag_ptr();
+    if (!d) return;
+    atomic_store_explicit(&d->lastReqWidth,  width,  memory_order_relaxed);
+    atomic_store_explicit(&d->lastReqHeight, height, memory_order_relaxed);
+    atomic_store_explicit(&d->lastReqFormat, format, memory_order_relaxed);
+}
+
 void vcam_diag_note_declined_format(uint32_t fourCC) {
     VCamDiagnostics *d = vcam_shm_diag_ptr();
     if (!d) return;

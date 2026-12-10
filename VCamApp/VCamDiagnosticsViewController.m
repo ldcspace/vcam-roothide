@@ -315,6 +315,18 @@ static const VCamHookInfo kHooks[] = {
         [VCamDiagRow label:@"复用尺寸数" value:[NSString stringWithFormat:@"%u", variants]],
         [VCamDiagRow label:@"渲染次数"       value:[self formatCount:renders]],
         [VCamDiagRow label:@"缓存命中"    value:[self formatCount:cacheHits]],
+        // The shape the client actually negotiated. Media prepared at this exact
+        // size avoids a second rescale, which is what degrades a KYC clip.
+        [VCamDiagRow label:@"客户端请求"
+                     value:atomic_load(&d.lastReqWidth)
+                             ? [NSString stringWithFormat:@"%ux%u  %c%c%c%c",
+                                atomic_load(&d.lastReqWidth),
+                                atomic_load(&d.lastReqHeight),
+                                (char)((atomic_load(&d.lastReqFormat) >> 24) & 0xFF),
+                                (char)((atomic_load(&d.lastReqFormat) >> 16) & 0xFF),
+                                (char)((atomic_load(&d.lastReqFormat) >> 8) & 0xFF),
+                                (char)( atomic_load(&d.lastReqFormat)        & 0xFF)]
+                             : @"—"],
         [VCamDiagRow label:@"被拒格式"
                      value:declinedStr
                       note:nil

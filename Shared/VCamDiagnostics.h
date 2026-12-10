@@ -40,6 +40,7 @@ void vcam_diag_note_render(void);
 /// A shape was served from its cache without re-rendering.
 void vcam_diag_note_cache_hit(void);
 void vcam_diag_note_tinted_frame(void);
+void vcam_diag_note_request(uint32_t width, uint32_t height, uint32_t format);
 
 /// A client asked for a pixel format we cannot produce. Records the FourCC so
 /// the next unsupported format shows up in diagnostics rather than only in the
