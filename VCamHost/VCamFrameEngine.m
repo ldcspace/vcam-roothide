@@ -1026,8 +1026,48 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     [matrix setValue:[CIVector vectorWithX:br Y:bg Z:bb W:0]
               forKey:@"inputBiasVector"];
     CIImage *out = matrix.outputImage;
-    if (out) vcam_diag_note_tinted_frame();   // proof the matrix ran, not just existed
-    return out ?: img;
+    if (!out) return img;
+
+    // Screen light does not fall on the whole frame equally: it lights what is
+    // close to the screen and fades toward the edges. A uniform gain over the
+    // frame is the one thing a colour-flash liveness check can rule out, because
+    // the background then changes exactly as much as the face. Blend the tint
+    // through a soft radial mask so the centre takes the full shift and the
+    // edges take almost none. Test mode stays global on purpose -- it exists to
+    // prove the matrix ran, not to look plausible.
+    // debug.flags bit 7: force a uniform gain instead of the radial mask.
+    const uint32_t kUniformTintFlag = 128u;
+    const BOOL uniform = ((vcam_debug_flags() & kUniformTintFlag) != 0) ||
+                         (st.tintMode == VCamTintModeTest);
+    if (!uniform) {
+        CGRect e = img.extent;
+        if (!CGRectIsEmpty(e)) {
+            const CGFloat shortSide = MIN(e.size.width, e.size.height);
+            CIFilter *grad = [CIFilter filterWithName:@"CIRadialGradient"];
+            [grad setValue:[CIVector vectorWithX:CGRectGetMidX(e)
+                                                Y:CGRectGetMidY(e)]
+                    forKey:@"inputCenter"];
+            [grad setValue:@(shortSide * 0.18) forKey:@"inputRadius0"];
+            [grad setValue:@(shortSide * 0.62) forKey:@"inputRadius1"];
+            [grad setValue:[CIColor colorWithRed:1 green:1 blue:1 alpha:1]
+                    forKey:@"inputColor0"];
+            [grad setValue:[CIColor colorWithRed:0 green:0 blue:0 alpha:1]
+                    forKey:@"inputColor1"];
+            CIImage *mask = [grad.outputImage imageByCroppingToRect:e];
+
+            CIFilter *blend = [CIFilter filterWithName:@"CIBlendWithMask"];
+            if (mask && blend) {
+                [blend setValue:out forKey:kCIInputImageKey];
+                [blend setValue:img forKey:kCIInputBackgroundImageKey];
+                [blend setValue:mask forKey:kCIInputMaskImageKey];
+                CIImage *focused = blend.outputImage;
+                if (focused) out = focused;
+            }
+        }
+    }
+
+    vcam_diag_note_tinted_frame();   // proof the matrix ran, not just existed
+    return out;
 }
 
 - (CIImage *)normalizeOrigin:(CIImage *)img {

@@ -94,6 +94,9 @@ static inline uint32_t vcam_dbg(void) {
 //              its own when the real graph goes quiet, e.g. during a camera flip).
 #define kVCamDbgKeepGeometry 8u
 #define kVCamDbgNoDrive      64u
+// Bit 7 (128) : apply the colour tint uniformly instead of through the radial
+//               mask. Only useful for isolating a rendering question.
+#define kVCamDbgUniformTint  128u
 uint32_t vcam_debug_flags(void) { return vcam_dbg(); }
 
 static uint64_t vcam_us_since(uint64_t t0) {
