@@ -1,7 +1,7 @@
 name: Color patch check
 
-# Compiles and runs the pure-C colour-sampling / tint routines on macOS.
-# These are the reference semantics the Core Image path implements; running the
+# Compiles and runs the pure-C and Core Image colour routines on macOS.
+# These are the reference semantics the shipping code implements; running the
 # assertions in CI is the only way to know they hold, since the build host is
 # Windows and has no clang with CoreGraphics.
 
@@ -16,21 +16,34 @@ on:
 jobs:
   test:
     # -intel on purpose: hosted arm64 macOS runners sit queued for a long time
-    # in this account, and this job is a two-second ctest after a compile.
+    # in this account, and these jobs are seconds of work after a compile.
     runs-on: macos-26-intel
     steps:
       - uses: actions/checkout@v4
 
-      - name: Build
+      - name: Tint math (pure C)
         run: |
           set -euo pipefail
           clang --version
-          clang -std=c11 -O2 -Wall -Wextra \
-            -IShared \
+          clang -std=c11 -O2 -Wall -Wextra -lm \
+            tools/colorcheck/tintmath.c tools/colorcheck/tintmath_test.c \
+            -o tintmath
+          ./tintmath
+
+      - name: Patch average + CPU tint (CoreGraphics)
+        run: |
+          set -euo pipefail
+          clang -std=c11 -O2 -Wall -Wextra -IShared \
             Shared/VCamColorPatch.m tools/colorcheck/colorpatch_test.c \
             -framework CoreGraphics -framework Foundation \
             -o colorcheck
-          ls -l colorcheck
+          ./colorcheck
 
-      - name: Run
-        run: ./colorcheck
+      - name: Colour matrix parity (Core Image)
+        run: |
+          set -euo pipefail
+          clang -std=c11 -O2 -fobjc-arc tools/colorcheck/colorparity.m \
+            tools/colorcheck/colorparity_test.m \
+            -framework Foundation -framework CoreGraphics -framework CoreVideo \
+            -framework CoreImage -o colorparity
+          ./colorparity
