@@ -351,6 +351,12 @@ static const VCamHookInfo kHooks[] = {
                      value:st.perAppEnabled ? (st.clientAllowed ? @"是" : @"否")
                                             : @"不适用（全局）"],
         [VCamDiagRow label:@"HUD 存活" value:st.hudAlive ? @"是" : @"否"],
+        // These three are read back from the hot path, so they show what the
+        // daemon applies rather than what the sliders say.
+        [VCamDiagRow label:@"缩放"
+                     value:[NSString stringWithFormat:@"%.2f×", st.zoom]],
+        [VCamDiagRow label:@"平移 X/Y"
+                     value:[NSString stringWithFormat:@"%.2f / %.2f", st.panX, st.panY]],
     ]]];
 
     // ---- Colour picker ------------------------------------------------

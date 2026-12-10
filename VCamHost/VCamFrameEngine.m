@@ -359,17 +359,28 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     // when preparing media, and it is per app, not the sensor's native size.
     vcam_diag_note_request((uint32_t)width, (uint32_t)height, pixelFormat);
 
-    // Snapshot the source and the framing together, so a configuration change
+    // Snapshot the source and the invariants together, so a configuration change
     // mid-render cannot produce a half-transformed frame.
     os_unfair_lock_lock(&_sourceLock);
     CVPixelBufferRef source = _sourceFrame;
     if (source) CVPixelBufferRetain(source);
     uint64_t generation = _generation;
     VCamRotation rotation = _rotation;
-    float zoom = _zoom, panX = _panX, panY = _panY;
     BOOL mirrorH = _mirrorH, mirrorV = _mirrorV;
     VCamFitMode fitMode = _fitMode;
     os_unfair_lock_unlock(&_sourceLock);
+
+    // Zoom and pan are read straight off the hot path on every frame. The HUD
+    // writes them at button-press rate; routing them through a notification into
+    // a cached copy meant a dropped notification froze the picture, which looked
+    // exactly like "the arrow keys do nothing".
+    VCamSharedState st;
+    vcam_shm_read(&st);
+    float zoom = (st.zoom > 0.0f) ? st.zoom : 1.0f;
+    if (zoom < 0.5f) zoom = 0.5f;
+    if (zoom > 4.0f) zoom = 4.0f;
+    float panX = fminf(fmaxf(st.panX, -1.0f), 1.0f);
+    float panY = fminf(fmaxf(st.panY, -1.0f), 1.0f);
 
     if (!source || generation == 0) return NULL;
 
@@ -402,21 +413,25 @@ static const double kVCamStallThresholdSec = 2.0 / kVCamTargetFPS;
     if (autoRot) rotation = (VCamRotation)(((int)rotation + autoRot) % 360);
 
     // Fold the orientation into the cache key so a camera flip never serves a
-    // buffer rendered for the other orientation. The tint parameters go in too:
-    // the picker changes them at 15 Hz while the source generation for a still
-    // frame never moves, and a cache hit would otherwise serve a buffer rendered
-    // with the previous colour forever.
+    // buffer rendered for the other orientation. Zoom, pan and the tint go in
+    // too: they change while the source generation for a still frame does not,
+    // and a cache hit would otherwise serve a buffer rendered with the previous
+    // framing for ever.
     uint64_t cacheGen = generation * 4u + (autoRot == 0 ? 0u : (autoRot == 90 ? 1u : 2u));
     {
-        VCamSharedState tst;
-        vcam_shm_read(&tst);
-        if (tst.tintEnabled && tst.tintAmount) {
+        const uint64_t framing =
+            ((uint64_t)(uint32_t)lrintf(zoom * 100.0f) << 32) |
+            ((uint64_t)(uint16_t)lrintf((panX + 1.0f) * 500.0f) << 16) |
+            ((uint64_t)(uint16_t)lrintf((panY + 1.0f) * 500.0f));
+        cacheGen = cacheGen * 0x9E3779B97F4A7C15ull ^ framing;
+
+        if (st.tintEnabled && st.tintAmount) {
             const uint64_t tintBits =
-                ((uint64_t)tst.tintMode   << 40) |
-                ((uint64_t)tst.tintAmount << 32) |
-                ((uint64_t)tst.tintR      << 16) |
-                ((uint64_t)tst.tintG      <<  8) |
-                ((uint64_t)tst.tintB);
+                ((uint64_t)st.tintMode   << 40) |
+                ((uint64_t)st.tintAmount << 32) |
+                ((uint64_t)st.tintR      << 16) |
+                ((uint64_t)st.tintG      <<  8) |
+                ((uint64_t)st.tintB);
             cacheGen = cacheGen * 0x9E3779B97F4A7C15ull ^ tintBits;
         }
     }
